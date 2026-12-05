@@ -138,14 +138,14 @@ function UnifiedDiffBlock({ diff }: { diff: string }) {
 function FixedItemCard({ item, model }: { item: AutoFixItemResult; model: string }) {
   const f = item.finding;
   const methodLabel =
-    item.method === 'deterministic-template'
-      ? 'Deterministic template'
-      : `LLM (${model})`;
+    item.method === 'deterministic-template' ? 'Deterministic template' : `LLM (${model})`;
   return (
     <article className="card autofix-item">
       <div className="autofix-item-head">
         <div className="autofix-item-title">
-          <code className="mono">{f.file}:{f.line}</code>
+          <code className="mono">
+            {f.file}:{f.line}
+          </code>
           <strong>{f.vuln_type}</strong>
           <CweBadge cwe={f.cwe} />
         </div>
@@ -174,7 +174,9 @@ function UnfixedItemCard({
     <article className="card autofix-item">
       <div className="autofix-item-head">
         <div className="autofix-item-title">
-          <code className="mono">{f.file}:{f.line}</code>
+          <code className="mono">
+            {f.file}:{f.line}
+          </code>
           <strong>{f.vuln_type}</strong>
           <CweBadge cwe={f.cwe} />
         </div>
@@ -252,8 +254,7 @@ export function AutoFixUploadPage() {
         {projectId && (
           <>
             {' '}
-            <span aria-hidden="true">/</span>{' '}
-            <Link to={`/projects/${projectId}`}>Project</Link>
+            <span aria-hidden="true">/</span> <Link to={`/projects/${projectId}`}>Project</Link>
           </>
         )}{' '}
         <span aria-hidden="true">/</span> <span aria-current="page">Auto-Fix</span>
@@ -361,8 +362,7 @@ export function AutoFixDetailPage() {
   const jobQuery = useQuery({
     queryKey: ['autofix-job', jobId],
     queryFn: () => api.getAutoFixJob(jobId),
-    refetchInterval: (q) =>
-      isInFlight(q.state.data?.status) ? autoFixPolling.intervalMs : false,
+    refetchInterval: (q) => (isInFlight(q.state.data?.status) ? autoFixPolling.intervalMs : false),
   });
 
   const finished =
@@ -473,7 +473,11 @@ export function AutoFixDetailPage() {
           {(job.status === 'llm_unavailable' || summary.llmAvailable === false) && (
             <div className="state state-error" role="alert" data-testid="autofix-llm-unavailable">
               <strong>LLM Unavailable (deterministic templates still applied)</strong>
-              <span>{summary.llmUnavailableReason ?? job.error ?? 'Configured LLM endpoint was unreachable.'}</span>
+              <span>
+                {summary.llmUnavailableReason ??
+                  job.error ??
+                  'Configured LLM endpoint was unreachable.'}
+              </span>
             </div>
           )}
 
@@ -482,19 +486,31 @@ export function AutoFixDetailPage() {
           </div>
 
           {(installCommands.length > 0 || envVars.length > 0) && (
-            <section className="card" aria-labelledby="autofix-setup-title" data-testid="autofix-post-setup">
+            <section
+              className="card"
+              aria-labelledby="autofix-setup-title"
+              data-testid="autofix-post-setup"
+            >
               <h2 id="autofix-setup-title">Post-Fix Setup Required</h2>
               {installCommands.length > 0 && (
                 <p>
                   <strong>Added dependencies:</strong>{' '}
-                  {addedDependencies.map((d) => `${d.name}@${d.version} (${d.manifest})`).join(', ')}.{' '}
-                  Run <code>{installCommands.join(' && ')}</code> before starting your app.
+                  {addedDependencies
+                    .map((d) => `${d.name}@${d.version} (${d.manifest})`)
+                    .join(', ')}
+                  . Run <code>{installCommands.join(' && ')}</code> before starting your app.
                 </p>
               )}
               {envVars.length > 0 && (
                 <p>
-                  <strong>Environment variables (added to <code>.env.example</code>):</strong>{' '}
-                  {envVars.map((v) => <code key={v} style={{ marginRight: 6 }}>{v}</code>)}
+                  <strong>
+                    Environment variables (added to <code>.env.example</code>):
+                  </strong>{' '}
+                  {envVars.map((v) => (
+                    <code key={v} style={{ marginRight: 6 }}>
+                      {v}
+                    </code>
+                  ))}
                 </p>
               )}
             </section>

@@ -17,11 +17,7 @@ import { ExtractorService } from '../scans/extractor.js';
 import { closeScanQueue, getScanQueue } from '../scans/queue.js';
 import { getStorage, storageKeys } from '../scans/storage.js';
 import { processAutoFixJob, sweepExpiredAutoFixDownloads } from './process-autofix.js';
-import {
-  QwenHttpLlmClient,
-  UNTRUSTED_CODE_END,
-  UNTRUSTED_CODE_START,
-} from './qwen-client.js';
+import { QwenHttpLlmClient, UNTRUSTED_CODE_END, UNTRUSTED_CODE_START } from './qwen-client.js';
 
 const app = createApp();
 
@@ -191,7 +187,9 @@ let scratchDir: string;
 beforeEach(async () => {
   await resetDatabase();
   await getScanQueue().obliterate({ force: true });
-  await getStorage().deletePrefix('autofix').catch(() => undefined);
+  await getStorage()
+    .deletePrefix('autofix')
+    .catch(() => undefined);
   alice = (await createUserWithToken('alice@example.com')).auth;
   bob = (await createUserWithToken('bob@example.com')).auth;
   scratchDir = await mkdtemp(path.join(os.tmpdir(), 'webguard-autofix-test-'));
@@ -294,9 +292,7 @@ describe('WebGuard Auto-Fix pipeline & security controls', () => {
       }),
     ).rejects.toThrow(/maximum uncompressed size/i);
 
-    const deepZip = buildZip([
-      { name: 'd1/d2/d3/d4/d5/d6/app.js', data: 'const x = 1;\n' },
-    ]);
+    const deepZip = buildZip([{ name: 'd1/d2/d3/d4/d5/d6/app.js', data: 'const x = 1;\n' }]);
     const r3 = await uploadAutoFix(deepZip, 'deep.zip');
     expect(r3.status).toBe(201);
     await expect(
@@ -479,9 +475,7 @@ describe('WebGuard Auto-Fix pipeline & security controls', () => {
       expect(job.status).toBe('completed');
       expect(job.summary!.fixedCount).toBe(0);
       expect(job.summary!.failedVerificationCount).toBe(1);
-      const sqliItem = job.summary!.items.find(
-        (i) => i.finding.vuln_type === 'A1-sql-injection',
-      );
+      const sqliItem = job.summary!.items.find((i) => i.finding.vuln_type === 'A1-sql-injection');
       expect(sqliItem).toMatchObject({
         outcome: 'failed_verification',
         needsManualFix: true,
@@ -683,7 +677,7 @@ describe('WebGuard Auto-Fix pipeline & security controls', () => {
 
     const mockDeletingQwen = await startMockQwenServer(() => {
       // Model "eliminates" the SQLi finding by deleting findUserByEmail altogether!
-      return "module.exports = {};";
+      return 'module.exports = {};';
     });
 
     try {

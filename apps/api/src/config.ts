@@ -276,12 +276,11 @@ export const config = {
     return {
       llm: {
         enabled,
-        model: (process.env.AUTOFIX_LLM_MODEL?.trim() || llm.model || 'qwen2.5-coder:7b'),
-        endpointUrl: (
+        model: process.env.AUTOFIX_LLM_MODEL?.trim() || llm.model || 'qwen2.5-coder:7b',
+        endpointUrl:
           process.env.AUTOFIX_LLM_ENDPOINT?.trim() ||
           llm.endpointUrl ||
-          'http://localhost:11434/v1/chat/completions'
-        ),
+          'http://localhost:11434/v1/chat/completions',
         apiKey: process.env.AUTOFIX_LLM_API_KEY?.trim() || llm.apiKey || undefined,
         temperature: nonNegativeNumber('AUTOFIX_LLM_TEMPERATURE', llm.temperature ?? 0.2),
         timeoutMs: positiveNumber('AUTOFIX_LLM_TIMEOUT_MS', llm.timeoutMs ?? 60_000),

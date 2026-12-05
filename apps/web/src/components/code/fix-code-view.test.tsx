@@ -109,7 +109,10 @@ function makeStatus(overrides: Partial<FindingFixStatusResponse> = {}): FindingF
   };
 }
 
-function renderCodePanel(fixOverrides: Partial<CodeViewFixProps> = {}, status?: FindingFixStatusResponse) {
+function renderCodePanel(
+  fixOverrides: Partial<CodeViewFixProps> = {},
+  status?: FindingFixStatusResponse,
+) {
   const client = createQueryClient();
   client.setDefaultOptions({ queries: { retry: false } });
   const onApply = vi.fn();
@@ -166,9 +169,7 @@ describe('CodeView in-panel Fix modes, button states, XSS safety, and secret red
     expect(delRow).toHaveAttribute('data-marker', '-');
     expect(delRow).toHaveClass('fix-line-del');
 
-    const addRow10 = screen.getByLabelText(
-      'Added line 10: const password = process.env.PASSWORD;',
-    );
+    const addRow10 = screen.getByLabelText('Added line 10: const password = process.env.PASSWORD;');
     expect(addRow10).toHaveAttribute('data-new-line', '10');
     expect(addRow10).toHaveAttribute('data-marker', '+');
     expect(addRow10).toHaveClass('fix-line-add');

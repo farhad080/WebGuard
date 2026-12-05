@@ -403,10 +403,7 @@ interface WebKitFileEntry extends WebKitEntry {
 }
 
 interface WebKitDirectoryReader {
-  readEntries: (
-    success: (entries: WebKitEntry[]) => void,
-    error?: (err: unknown) => void,
-  ) => void;
+  readEntries: (success: (entries: WebKitEntry[]) => void, error?: (err: unknown) => void) => void;
 }
 
 interface WebKitDirectoryEntry extends WebKitEntry {
@@ -652,9 +649,7 @@ export async function buildStreamingFolderZip(
   const { signal, onProgress } = options;
 
   if (keptFiles.length === 0) {
-    throw new FolderValidationError(
-      `No scannable source files were found in "${folderName}".`,
-    );
+    throw new FolderValidationError(`No scannable source files were found in "${folderName}".`);
   }
 
   const zipChunks: Uint8Array[] = [];
@@ -714,7 +709,11 @@ export async function buildStreamingFolderZip(
     throw new DOMException('Upload cancelled.', 'AbortError');
   }
 
-  if (maxUploadMb !== undefined && maxUploadBytes !== undefined && compressedBytes > maxUploadBytes) {
+  if (
+    maxUploadMb !== undefined &&
+    maxUploadBytes !== undefined &&
+    compressedBytes > maxUploadBytes
+  ) {
     const overBytes = compressedBytes - maxUploadBytes;
     throw new FolderValidationError(
       `Zipped folder "${folderName}" is ${formatFolderBytes(compressedBytes)} — ${formatExcessMb(overBytes)} over the ${maxUploadMb} MB upload limit.`,

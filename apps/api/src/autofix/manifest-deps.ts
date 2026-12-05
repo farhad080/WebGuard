@@ -399,7 +399,8 @@ export async function writeOrUpdateEnvExample(
 
   const missing = unique.filter((k) => !definedKeys.has(k));
   if (missing.length > 0) {
-    const header = '# Required environment variables added by WebGuard Auto-Fix (set real values at deploy time)';
+    const header =
+      '# Required environment variables added by WebGuard Auto-Fix (set real values at deploy time)';
     const block = [header, ...missing.map((k) => `${k}=`)].join('\n');
     const prefix = existing.trimEnd();
     const next = prefix ? `${prefix}\n\n${block}\n` : `${block}\n`;

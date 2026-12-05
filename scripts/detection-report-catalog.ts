@@ -1,7 +1,4 @@
-import {
-  ADVISORY_SNAPSHOT,
-  DEFAULT_TAG_RULES,
-} from '@webguard/analysis';
+import { ADVISORY_SNAPSHOT, DEFAULT_TAG_RULES } from '@webguard/analysis';
 
 export interface PatternSpec {
   id: string;
@@ -57,12 +54,32 @@ export const SHARED_FOUNDATIONS: PatternSpec[] = [
     startAnchor: 'const HTTP_INPUT =',
     endAnchor: 'const USER_PROFILE =',
     breakdown: [
-      { token: '(^|\\.)(req|request|ctx\\.request)\\.', meaning: 'Matches request objects such as `req.`, `request.`, `ctx.request.`, or `this.req.`.' },
-      { token: '(body|query|params|headers|cookies)\\b', meaning: 'Matches the standard Express/Koa/Fastify user-controlled request bags.' },
-      { token: '(^|\\.)(req|request)\\.(get|header|param)$', meaning: 'Matches helper accessors like `req.get(...)` or `req.header(...)`.' },
-      { token: '(^|\\.)ctx\\.(query|params|request\\.body)\\b', meaning: 'Matches Koa context input properties.' },
-      { token: '^cookies\\.(get|getAll)$', meaning: 'Matches Next.js `cookies().get(...)` / `cookies().getAll()`.' },
-      { token: 'USER_PROFILE', meaning: 'Matches `user.*`, `currentUser.*`, `loggedInUser.*`, `authUser.*`, `profile.*`, `account.*`, `member.*`, `customer.*` profile fields for stored-XSS second-order sources.' },
+      {
+        token: '(^|\\.)(req|request|ctx\\.request)\\.',
+        meaning:
+          'Matches request objects such as `req.`, `request.`, `ctx.request.`, or `this.req.`.',
+      },
+      {
+        token: '(body|query|params|headers|cookies)\\b',
+        meaning: 'Matches the standard Express/Koa/Fastify user-controlled request bags.',
+      },
+      {
+        token: '(^|\\.)(req|request)\\.(get|header|param)$',
+        meaning: 'Matches helper accessors like `req.get(...)` or `req.header(...)`.',
+      },
+      {
+        token: '(^|\\.)ctx\\.(query|params|request\\.body)\\b',
+        meaning: 'Matches Koa context input properties.',
+      },
+      {
+        token: '^cookies\\.(get|getAll)$',
+        meaning: 'Matches Next.js `cookies().get(...)` / `cookies().getAll()`.',
+      },
+      {
+        token: 'USER_PROFILE',
+        meaning:
+          'Matches `user.*`, `currentUser.*`, `loggedInUser.*`, `authUser.*`, `profile.*`, `account.*`, `member.*`, `customer.*` profile fields for stored-XSS second-order sources.',
+      },
     ],
     why: 'Before any dataflow detector runs, `tagFile()` walks every JS/TS AST and tags expressions matching `HTTP_INPUT` as `source:http-input` and `USER_PROFILE` as `source:user-profile`. Detectors query these tags instead of duplicating request-shape logic.',
     detectedExample: {
@@ -73,7 +90,8 @@ export const SHARED_FOUNDATIONS: PatternSpec[] = [
       lang: 'javascript',
       code: 'const id = Number(req.params.id); // Number() is treated as a numeric sanitizer by traceTaint',
     },
-    limitations: 'Only applies to JS/TS files parsed by Babel; custom wrapper functions (e.g. `getInput()`) are not automatically tagged unless they read `req.*` directly.',
+    limitations:
+      'Only applies to JS/TS files parsed by Babel; custom wrapper functions (e.g. `getInput()`) are not automatically tagged unless they read `req.*` directly.',
   },
   {
     id: 'FOUND-2',
@@ -81,13 +99,15 @@ export const SHARED_FOUNDATIONS: PatternSpec[] = [
     relPath: 'ast/tagging.ts',
     startAnchor: 'const CLIENT_URL = new RegExp(',
     endAnchor: ');',
-    resolvedNote: 'Assembled by joining `location.(search|hash|href|pathname)`, `window/document.(URL|documentURI|referrer|baseURI)`, `window.name`, and Angular `ActivatedRoute` params with `|`.',
+    resolvedNote:
+      'Assembled by joining `location.(search|hash|href|pathname)`, `window/document.(URL|documentURI|referrer|baseURI)`, `window.name`, and Angular `ActivatedRoute` params with `|`.',
     why: 'DOM-based XSS depends on browser-controlled URL/navigation inputs. Building `CLIENT_URL` from a list of `String.raw` fragments keeps the member list readable while compiling into one combined regular expression.',
     detectedExample: {
       lang: 'javascript',
       code: 'const q = window.location.search; // tagged source:client-url',
     },
-    limitations: 'Does not track inputs read through third-party router state hooks outside `location.*`, `document.*`, `window.name`, and Angular `ActivatedRoute`.',
+    limitations:
+      'Does not track inputs read through third-party router state hooks outside `location.*`, `document.*`, `window.name`, and Angular `ActivatedRoute`.',
   },
   {
     id: 'FOUND-3',
@@ -100,7 +120,8 @@ export const SHARED_FOUNDATIONS: PatternSpec[] = [
       lang: 'javascript',
       code: 'el.innerHTML = userBio; // tagged sink:dom-html\nchild_process.exec(cmd); // tagged sink:command-exec',
     },
-    limitations: 'Tagging alone does not emit a finding; a registered detector must consume the tag (e.g., `A4-xss` consumes `sink:dom-html`, `A3-ssti` consumes `eval`/`Function`/`vm.*`).',
+    limitations:
+      'Tagging alone does not emit a finding; a registered detector must consume the tag (e.g., `A4-xss` consumes `sink:dom-html`, `A3-ssti` consumes `eval`/`Function`/`vm.*`).',
   },
   {
     id: 'FOUND-4',
@@ -117,7 +138,8 @@ export const SHARED_FOUNDATIONS: PatternSpec[] = [
       lang: 'javascript',
       code: 'const id = parseInt(req.query.id, 10);\nconst q = `SELECT * FROM users WHERE id = ${id}`; // taint cleared by parseInt',
     },
-    limitations: 'Intra-procedural only: taint does not cross function call boundaries into helper modules, except for known callback methods (`map`, `filter`, etc.) and class-field reads on `this.<field>`.',
+    limitations:
+      'Intra-procedural only: taint does not cross function call boundaries into helper modules, except for known callback methods (`map`, `filter`, etc.) and class-field reads on `this.<field>`.',
   },
   {
     id: 'FOUND-5',
@@ -134,7 +156,8 @@ export const SHARED_FOUNDATIONS: PatternSpec[] = [
       lang: 'javascript',
       code: 'app.delete("/api/users/:id", requireAuth, deleteUser); // requireAuth matches AUTH_MW',
     },
-    limitations: 'Recognizes middleware by identifier name/regex; an auth middleware with an unconventional name like `gatekeeper()` may not be recognized unless it sets `req.user` inline.',
+    limitations:
+      'Recognizes middleware by identifier name/regex; an auth middleware with an unconventional name like `gatekeeper()` may not be recognized unless it sets `req.user` inline.',
   },
   {
     id: 'FOUND-6',
@@ -151,7 +174,8 @@ export const SHARED_FOUNDATIONS: PatternSpec[] = [
       lang: 'text',
       code: 'src/config/defaults.json -> categories: []',
     },
-    limitations: 'Only examines path and filename conventions; files inside non-standard static folders not listed in `SERVED_DIRS` are not tagged `static-served`.',
+    limitations:
+      'Only examines path and filename conventions; files inside non-standard static folders not listed in `SERVED_DIRS` are not tagged `static-served`.',
   },
 ];
 
@@ -171,8 +195,16 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
         relPath: 'detection/detectors/example-todo-comment.ts',
         startAnchor: 'const TODO_SECURITY =',
         breakdown: [
-          { token: '(?:\\/\\/|#|\\/\\*|^\\s*\\*|<!--|--)', meaning: 'Matches JS/TS (`//`, `/*`, `*`), Python/Shell (`#`), HTML (`<!--`), or SQL (`--`) comment prefixes.' },
-          { token: '\\s*TODO\\b[\\s:(\\-[]*SECURITY\\b', meaning: 'Requires the word `TODO` followed by optional punctuation and the word `SECURITY`, case-insensitively (`i`).' },
+          {
+            token: '(?:\\/\\/|#|\\/\\*|^\\s*\\*|<!--|--)',
+            meaning:
+              'Matches JS/TS (`//`, `/*`, `*`), Python/Shell (`#`), HTML (`<!--`), or SQL (`--`) comment prefixes.',
+          },
+          {
+            token: '\\s*TODO\\b[\\s:(\\-[]*SECURITY\\b',
+            meaning:
+              'Requires the word `TODO` followed by optional punctuation and the word `SECURITY`, case-insensitively (`i`).',
+          },
         ],
         why: 'Avoids noisy matches on ordinary feature `TODO` comments by requiring both `TODO` and `SECURITY` inside a comment prefix.',
         detectedExample: {
@@ -183,14 +215,16 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'javascript',
           code: '// TODO: refactor helper name later',
         },
-        limitations: 'Plain `// TODO:` or `// FIXME:` comments without the word `SECURITY` are intentionally ignored.',
+        limitations:
+          'Plain `// TODO:` or `// FIXME:` comments without the word `SECURITY` are intentionally ignored.',
       },
     ],
     ruleLevelLogic: [
       'Scans all source files (`ctx.sourceFiles`) line-by-line via `ctx.readText(sf.path)`.',
       'Fixed severity `info`, confidence `0.5`.',
     ],
-    coverageGaps: 'Does not inspect `FIXME` or `HACK` comments unless they contain `TODO` and `SECURITY`.',
+    coverageGaps:
+      'Does not inspect `FIXME` or `HACK` comments unless they contain `TODO` and `SECURITY`.',
   },
   {
     detectorId: 'A1-sql-injection',
@@ -216,7 +250,8 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'typescript',
           code: 'await prisma.$queryRaw`SELECT * FROM orders WHERE id = ${req.params.id}`;',
         },
-        limitations: 'JS/TS AST only. Tagged template calls like `prisma.$queryRaw\\`...\\`` are safe (parameterized by the driver) and excluded.',
+        limitations:
+          'JS/TS AST only. Tagged template calls like `prisma.$queryRaw\\`...\\`` are safe (parameterized by the driver) and excluded.',
       },
       {
         id: 'SQLI-2',
@@ -233,7 +268,8 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'javascript',
           code: 'appDb.all("SELECT * FROM users WHERE name = ?", [req.query.name]);',
         },
-        limitations: 'If a database handle has an unrelated variable name (e.g. `store.get(req.query.key)`), `DB_RECEIVER` prevents false positives on Map/cache `.get()`.',
+        limitations:
+          'If a database handle has an unrelated variable name (e.g. `store.get(req.query.key)`), `DB_RECEIVER` prevents false positives on Map/cache `.get()`.',
       },
       {
         id: 'SQLI-3',
@@ -250,7 +286,8 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'javascript',
           code: 'pool.query(`SELECT * FROM items WHERE id = ${sqlstring.escape(req.query.id)}`);',
         },
-        limitations: 'Applies to JS/TS AST files; non-JS languages (Python, PHP, Java, etc.) do not currently have a SQL injection pattern table in this detector.',
+        limitations:
+          'Applies to JS/TS AST files; non-JS languages (Python, PHP, Java, etc.) do not currently have a SQL injection pattern table in this detector.',
       },
     ],
     ruleLevelLogic: [
@@ -258,7 +295,8 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
       'Requires both tainted user input (`source:http-input`) AND string building (`+` concatenation or template interpolation), so parameterized queries (`db.query("SELECT ... WHERE id = $1", [req.params.id])`) are not flagged.',
       'Test files (`isTestPath`) are skipped or lowered in confidence.',
     ],
-    coverageGaps: 'Only analyzes JS/TS files parsed by Babel; Python/PHP/Java/Go SQL calls and inter-procedural query builder wrappers across separate files are not traced.',
+    coverageGaps:
+      'Only analyzes JS/TS files parsed by Babel; Python/PHP/Java/Go SQL calls and inter-procedural query builder wrappers across separate files are not traced.',
   },
   {
     detectorId: 'A2-nosql-injection',
@@ -284,7 +322,8 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'javascript',
           code: 'User.findOne({ username: String(req.body.username), password: String(req.body.password) });',
         },
-        limitations: 'JS/TS AST only. If a schema validator (e.g. Zod/Joi) validated `req.body` earlier in middleware, the detector may still flag the route if the coercion/validation is not visible in the same function.',
+        limitations:
+          'JS/TS AST only. If a schema validator (e.g. Zod/Joi) validated `req.body` earlier in middleware, the detector may still flag the route if the coercion/validation is not visible in the same function.',
       },
       {
         id: 'NOSQLI-2',
@@ -301,7 +340,8 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'javascript',
           code: 'items.find((x) => x.id === req.query.id); // Array.find with callback is not a NoSQL query',
         },
-        limitations: 'Custom collection variable names not matching `COLLECTION_RECEIVER` or `isModelish()` may be missed.',
+        limitations:
+          'Custom collection variable names not matching `COLLECTION_RECEIVER` or `isModelish()` may be missed.',
       },
       {
         id: 'NOSQLI-3',
@@ -317,13 +357,15 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'javascript',
           code: 'User.findById(req.params.id); // Express route param is always a string',
         },
-        limitations: 'Wildcard route params (`req.params[0]`) are still strings, though format validation (e.g. ObjectId check) is still good practice.',
+        limitations:
+          'Wildcard route params (`req.params[0]`) are still strings, though format validation (e.g. ObjectId check) is still good practice.',
       },
     ],
     ruleLevelLogic: [
       'Uses Babel AST + `traceTaint()` in JS/TS, checking whether filter arguments or nested `$where` properties come from `req.body`/`req.query` without scalar coercion (`String()`, `Number()`).',
     ],
-    coverageGaps: 'Only analyzes JS/TS files; cannot see Express-level `express-mongo-sanitize` middleware applied globally in another file.',
+    coverageGaps:
+      'Only analyzes JS/TS files; cannot see Express-level `express-mongo-sanitize` middleware applied globally in another file.',
   },
   {
     detectorId: 'A3-ssti',
@@ -379,14 +421,16 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'javascript',
           code: 'const html = ejs.render("<h1>Hello <%= name %></h1>", { name: req.query.name });',
         },
-        limitations: 'JS/TS AST only; Python Jinja2/PHP Twig/Ruby ERB are not scanned by this detector.',
+        limitations:
+          'JS/TS AST only; Python Jinja2/PHP Twig/Ruby ERB are not scanned by this detector.',
       },
     ],
     ruleLevelLogic: [
       'Uses Babel AST + `traceTaint()` so static constant templates (`ejs.render("<b>Hi</b>", data)`) are not flagged.',
       'Adjusts confidence via `confidenceFor(trace)` based on taint flow directness.',
     ],
-    coverageGaps: 'Only analyzes JS/TS files; cannot detect templates loaded from a user-editable database field at runtime.',
+    coverageGaps:
+      'Only analyzes JS/TS files; cannot detect templates loaded from a user-editable database field at runtime.',
   },
   {
     detectorId: 'A4-xss',
@@ -412,7 +456,8 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'javascript',
           code: 'element.innerHTML = DOMPurify.sanitize(req.query.bio);',
         },
-        limitations: 'Custom escaping functions not named in `XSS_SANITIZERS` will not suppress the finding.',
+        limitations:
+          'Custom escaping functions not named in `XSS_SANITIZERS` will not suppress the finding.',
       },
       {
         id: 'XSS-2',
@@ -429,7 +474,8 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'jsx',
           code: '<div>{user.bio}</div>',
         },
-        limitations: 'Normal JSX `{expr}` bindings and `textContent` are auto-escaped and intentionally ignored.',
+        limitations:
+          'Normal JSX `{expr}` bindings and `textContent` are auto-escaped and intentionally ignored.',
       },
       {
         id: 'XSS-3',
@@ -446,7 +492,8 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'javascript',
           code: 'res.json({ query: req.query.q });',
         },
-        limitations: 'If the HTML tag is built in a separate variable without a literal `<tag>` at the sink, `htmlInLiterals` may not match.',
+        limitations:
+          'If the HTML tag is built in a separate variable without a literal `<tag>` at the sink, `htmlInLiterals` may not match.',
       },
       {
         id: 'XSS-4',
@@ -465,7 +512,8 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
         id: 'XSS-5',
         name: 'Multi-Engine Template Unescaped Output (`TEMPLATE_PATTERNS`: EJS, Handlebars, Blade, Twig, Jinja2)',
         relPath: 'detection/detectors/a4-xss.ts',
-        startAnchor: 'const TEMPLATE_PATTERNS: Array<{ kind: string; re: RegExp; unsafe: boolean }> = [',
+        startAnchor:
+          'const TEMPLATE_PATTERNS: Array<{ kind: string; re: RegExp; unsafe: boolean }> = [',
         endAnchor: '];',
         why: 'Scans `.ejs`, `.hbs`, `.handlebars`, `.blade.php`, `.twig`, `.html`, and `.j2` template files for raw/unescaped output tags (`<%- ... %>`, `{{{ ... }}}`, `{!! ... !!}`, `|raw`, `|safe`, `v-html=`, `[innerHTML]=`) that bypass automatic HTML escaping.',
         detectedExample: {
@@ -476,14 +524,16 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'html',
           code: '<div class="comment"><%= comment.body %></div>',
         },
-        limitations: 'Flags unescaped template directives even if the backend sanitized the value with DOMPurify beforehand.',
+        limitations:
+          'Flags unescaped template directives even if the backend sanitized the value with DOMPurify beforehand.',
       },
     ],
     ruleLevelLogic: [
       'Distinguishes **DOM XSS** (`source:client-url`), **Reflected XSS** (`source:http-input`), **Stored XSS** (`source:user-profile` / `STORE_METHODS`), and **Template XSS** (`TEMPLATE_PATTERNS`).',
       'Checks `XSS_SANITIZERS` in the taint path before emitting a finding.',
     ],
-    coverageGaps: 'Cannot evaluate Content-Security-Policy headers enforced by a reverse proxy or CDN at runtime.',
+    coverageGaps:
+      'Cannot evaluate Content-Security-Policy headers enforced by a reverse proxy or CDN at runtime.',
   },
   {
     detectorId: 'A5-hardcoded-secrets',
@@ -509,7 +559,8 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'javascript',
           code: 'const awsKey = process.env.AWS_ACCESS_KEY_ID;',
         },
-        limitations: 'All emitted tokens are redacted via `redact()`. Custom tokens without a vendor prefix fall through to `SECRET_NAME` / entropy checks.',
+        limitations:
+          'All emitted tokens are redacted via `redact()`. Custom tokens without a vendor prefix fall through to `SECRET_NAME` / entropy checks.',
       },
       {
         id: 'SEC-2',
@@ -526,7 +577,8 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'typescript',
           code: 'const clientId = "my-oauth-app-id"; // excluded by PUBLIC_NAME',
         },
-        limitations: 'Requires the value to be a string literal that passes `isPlaceholder()` and `looksNonSecret()` filters.',
+        limitations:
+          'Requires the value to be a string literal that passes `isPlaceholder()` and `looksNonSecret()` filters.',
       },
       {
         id: 'SEC-3',
@@ -543,7 +595,8 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'javascript',
           code: 'const dbPassword = "your-password-here";\nconst passwordLabel = "Enter password";',
         },
-        limitations: 'A real secret accidentally containing substrings like `example` or `test` could be skipped by `isPlaceholder`.',
+        limitations:
+          'A real secret accidentally containing substrings like `example` or `test` could be skipped by `isPlaceholder`.',
       },
       {
         id: 'SEC-4',
@@ -560,7 +613,8 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'javascript',
           code: 'const apiKey = "aaaaaaaaaaaaaaaaaaaaaaaa"; // low entropy',
         },
-        limitations: 'Base64-encoded non-secret data can have high entropy if assigned to a secret-sounding variable.',
+        limitations:
+          'Base64-encoded non-secret data can have high entropy if assigned to a secret-sounding variable.',
       },
       {
         id: 'SEC-5',
@@ -577,7 +631,8 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'text',
           code: '.env.example: STRIPE_KEY=replace_with_your_key',
         },
-        limitations: 'Custom template filenames like `.env.dist` are scanned unless their values match `isPlaceholder`.',
+        limitations:
+          'Custom template filenames like `.env.dist` are scanned unless their values match `isPlaceholder`.',
       },
     ],
     ruleLevelLogic: [
@@ -585,7 +640,8 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
       'Client-side files (`isClientSide()`) elevate severity from `high` to `critical` because secrets ship to every user’s browser.',
       'Test files (`isTestPath`) get reduced confidence.',
     ],
-    coverageGaps: 'Cannot detect secrets injected only at runtime via CI/CD or cloud secret managers, nor secrets split across concatenated variables.',
+    coverageGaps:
+      'Cannot detect secrets injected only at runtime via CI/CD or cloud secret managers, nor secrets split across concatenated variables.',
   },
   {
     detectorId: 'A6-weak-crypto',
@@ -611,7 +667,8 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'javascript',
           code: 'await argon2.hash(password);',
         },
-        limitations: 'JS/TS AST only. Non-password checksums (`CHECKSUM_CONTEXT` / `FILE_INPUT`) are excluded or downgraded.',
+        limitations:
+          'JS/TS AST only. Non-password checksums (`CHECKSUM_CONTEXT` / `FILE_INPUT`) are excluded or downgraded.',
       },
       {
         id: 'CRYPTO-2',
@@ -645,14 +702,16 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'javascript',
           code: 'const iv = crypto.randomBytes(16);\ncrypto.createCipheriv("aes-256-gcm", keyFromEnv, iv);',
         },
-        limitations: 'Only triggers when `ENCRYPTION_CONTEXT` or `PASSWORDISH` signals are present.',
+        limitations:
+          'Only triggers when `ENCRYPTION_CONTEXT` or `PASSWORDISH` signals are present.',
       },
     ],
     ruleLevelLogic: [
       'Elevates `CWE-916` (`high`) when weak or fast hashing is used in a password context.',
       'Suppresses non-security file checksums via `isChecksumUse()` (`CHECKSUM_CONTEXT`, `FILE_INPUT`).',
     ],
-    coverageGaps: 'Only analyzes JS/TS files; cannot verify key lengths stored in external KMS or TLS cipher suites configured on a load balancer.',
+    coverageGaps:
+      'Only analyzes JS/TS files; cannot verify key lengths stored in external KMS or TLS cipher suites configured on a load balancer.',
   },
   {
     detectorId: 'A7-sensitive-file-exposure',
@@ -678,7 +737,8 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'text',
           code: '.env.local (outside static-served, listed in .gitignore)',
         },
-        limitations: 'Relies on `SERVED_DIRS` and `STATIC_CALLS` (`express.static`, `serveStatic`, `koaStatic`, `serve`) to determine web-exposed roots.',
+        limitations:
+          'Relies on `SERVED_DIRS` and `STATIC_CALLS` (`express.static`, `serveStatic`, `koaStatic`, `serve`) to determine web-exposed roots.',
       },
       {
         id: 'FILE-2',
@@ -695,13 +755,15 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'javascript',
           code: 'const safe = path.resolve(BASE_DIR, path.basename(req.query.file));\nif (safe.startsWith(BASE_DIR + path.sep)) res.sendFile(safe);',
         },
-        limitations: 'Does **not** implement a general `fs.readFile` / `fs.writeFile` path traversal detector across arbitrary file APIs—specifically targets `sendFile` / `download` / `sendfile` suffix-filter patterns.',
+        limitations:
+          'Does **not** implement a general `fs.readFile` / `fs.writeFile` path traversal detector across arbitrary file APIs—specifically targets `sendFile` / `download` / `sendfile` suffix-filter patterns.',
       },
     ],
     ruleLevelLogic: [
       'Consumes `ctx.configPaths` and `ctx.allFiles` from the Profiler plus `.gitignore` and Babel AST checks on Express/Koa static/file-send routes.',
     ],
-    coverageGaps: 'Cannot verify web server (Nginx/S3/Cloudflare) rules hosted outside the repository.',
+    coverageGaps:
+      'Cannot verify web server (Nginx/S3/Cloudflare) rules hosted outside the repository.',
   },
   {
     detectorId: 'A8-broken-access-control',
@@ -744,14 +806,16 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'javascript',
           code: 'app.delete("/api/users/:id", requireAuth, requireRole("admin"), deleteUser);',
         },
-        limitations: 'Cannot verify ownership checks hidden inside database row-level security (RLS) policies or separate service layers.',
+        limitations:
+          'Cannot verify ownership checks hidden inside database row-level security (RLS) policies or separate service layers.',
       },
     ],
     ruleLevelLogic: [
       'Uses `buildRouteTable()` for Express and NestJS apps, checking router-level `router.use(auth)` as well as route-level middleware and inline `req.user` checks.',
       'Marks findings with lower confidence when project-wide middleware could not be resolved statically.',
     ],
-    coverageGaps: 'Cannot verify business-logic authorization rules (e.g. "managers can only edit employees in their own department").',
+    coverageGaps:
+      'Cannot verify business-logic authorization rules (e.g. "managers can only edit employees in their own department").',
   },
   {
     detectorId: 'A9-mass-assignment',
@@ -794,13 +858,15 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'javascript',
           code: 'const data = UpdateProfileSchema.parse(req.body);\nawait prisma.user.update({ where: { id }, data });',
         },
-        limitations: 'Validation performed in an unrelated helper file not linked in the route middleware chain may not be seen.',
+        limitations:
+          'Validation performed in an unrelated helper file not linked in the route middleware chain may not be seen.',
       },
     ],
     ruleLevelLogic: [
       'Uses Babel AST in JS/TS to inspect ORM calls and spread/merge arguments, respecting `VALIDATION_MW`, `VALIDATION_IN_HANDLER`, and explicit destructuring.',
     ],
-    coverageGaps: 'Only analyzes JS/TS files; cannot inspect database triggers or non-JS ORM models.',
+    coverageGaps:
+      'Only analyzes JS/TS files; cannot inspect database triggers or non-JS ORM models.',
   },
   {
     detectorId: 'A10-missing-csrf',
@@ -826,13 +892,15 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'javascript',
           code: 'app.use(session({ secret: process.env.S, cookie: { sameSite: "lax", httpOnly: true } }));\napp.use(doubleCsrfProtection);',
         },
-        limitations: 'Pure JSON APIs authenticated exclusively via `Authorization: Bearer ...` headers are exempt.',
+        limitations:
+          'Pure JSON APIs authenticated exclusively via `Authorization: Bearer ...` headers are exempt.',
       },
     ],
     ruleLevelLogic: [
       'Correlates `routeTable.sessionSameSite` and per-cookie `res.cookie(..., { sameSite })` calls across JS/TS files with `CSRF_MW` so `SameSite=Lax/Strict` or bearer-token APIs are not falsely flagged.',
     ],
-    coverageGaps: 'Only analyzes JS/TS Express/NestJS routes; cannot verify custom `Origin`/`Referer` checks enforced by an API gateway.',
+    coverageGaps:
+      'Only analyzes JS/TS Express/NestJS routes; cannot verify custom `Origin`/`Referer` checks enforced by an API gateway.',
   },
   {
     detectorId: 'A11-vulnerable-deps',
@@ -858,7 +926,8 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'json',
           code: '"dependencies": { "lodash": "4.17.21", "jsonwebtoken": "9.0.2" }',
         },
-        limitations: 'Offline snapshot only: newly published CVEs after the snapshot build date are not included unless the snapshot is updated.',
+        limitations:
+          'Offline snapshot only: newly published CVEs after the snapshot build date are not included unless the snapshot is updated.',
       },
       {
         id: 'DEPS-2',
@@ -875,14 +944,16 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'json',
           code: '"dependencies": { "express": "^4.18.2" }',
         },
-        limitations: 'Legitimate niche packages with names 1 character away from a top package can trigger a warning if not in `TYPOSQUAT_ALLOWLIST`.',
+        limitations:
+          'Legitimate niche packages with names 1 character away from a top package can trigger a warning if not in `TYPOSQUAT_ALLOWLIST`.',
       },
     ],
     ruleLevelLogic: [
       'Prefers resolved versions from lockfiles (`package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, etc.) over loose `package.json` ranges.',
       'Uses `CWE-1104` for `kind === "eol"`, `CWE-1395` for CVEs, and `CWE-1357` for typosquats.',
     ],
-    coverageGaps: 'Does not query live OSV/NVD APIs at scan time (100% offline), and does not perform reachability analysis to prove a vulnerable dependency function is actually called.',
+    coverageGaps:
+      'Does not query live OSV/NVD APIs at scan time (100% offline), and does not perform reachability analysis to prove a vulnerable dependency function is actually called.',
   },
   {
     detectorId: 'A12-security-misconfig',
@@ -899,7 +970,8 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
         relPath: 'detection/detectors/a12-security-misconfig.ts',
         startAnchor: 'const leaksStack =',
         endAnchor: 'if (envGated(file, call)) continue;',
-        resolvedNote: 'Constructs dynamic `new RegExp` patterns from the error handler’s `(err, req, res, next)` parameter names (`\\b${err}\\.stack\\b`, `(^|[^.\\w])${err}($|[^.\\w])`, `^${res}\\b`).',
+        resolvedNote:
+          'Constructs dynamic `new RegExp` patterns from the error handler’s `(err, req, res, next)` parameter names (`\\b${err}\\.stack\\b`, `(^|[^.\\w])${err}($|[^.\\w])`, `^${res}\\b`).',
         why: 'Returning `err.stack` or the raw `err` object to HTTP clients leaks internal file paths, library versions, and query structure (CWE-209), unless gated by `NODE_ENV` (`ENV_GATE`). Also flags `errorhandler()` middleware.',
         detectedExample: {
           lang: 'javascript',
@@ -909,7 +981,8 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'javascript',
           code: 'app.use((err, req, res, next) => {\n  if (process.env.NODE_ENV !== "production") return res.status(500).json({ error: err.stack });\n  res.status(500).json({ error: "Internal server error" });\n});',
         },
-        limitations: 'Environment checks performed inside a separate helper function outside the error handler are not seen by `envGated()`.',
+        limitations:
+          'Environment checks performed inside a separate helper function outside the error handler are not seen by `envGated()`.',
       },
       {
         id: 'MISC-2',
@@ -926,7 +999,8 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'javascript',
           code: 'const app = express();\napp.use(helmet());',
         },
-        limitations: 'If security headers are added by Nginx/Cloudflare in front of Node, the backend app alone will still show missing `helmet()`.',
+        limitations:
+          'If security headers are added by Nginx/Cloudflare in front of Node, the backend app alone will still show missing `helmet()`.',
       },
       {
         id: 'MISC-3',
@@ -952,13 +1026,15 @@ export const DETECTOR_SECTIONS: DetectorSectionSpec[] = [
           lang: 'javascript',
           code: 'app.post("/api/legacy/upload", (req, res) => libxmljs.parseXml(req.body, { noent: true }));',
         },
-        limitations: 'Routes with `security.txt` served by an external CDN/proxy still trigger the low-severity hygiene reminder.',
+        limitations:
+          'Routes with `security.txt` served by an external CDN/proxy still trigger the low-severity hygiene reminder.',
       },
     ],
     ruleLevelLogic: [
       'Uses Babel AST + `getRouteTable(ctx)` + `ctx.allFiles` across JS/TS web applications.',
     ],
-    coverageGaps: 'Cannot inspect cloud console IAM policies, live TLS certificates, or reverse-proxy headers.',
+    coverageGaps:
+      'Cannot inspect cloud console IAM policies, live TLS certificates, or reverse-proxy headers.',
   },
 ];
 
@@ -995,8 +1071,7 @@ export const GLOSSARY_TERMS: Array<{ term: string; definition: string }> = [
   },
   {
     term: 'Lookahead `(?=...)` / Negative Lookahead `(?!...)`',
-    definition:
-      'Checks what follows the current position without consuming characters.',
+    definition: 'Checks what follows the current position without consuming characters.',
   },
   {
     term: 'Character Class `[...]` & Negated `[^...]`',

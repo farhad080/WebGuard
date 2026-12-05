@@ -199,11 +199,7 @@ function replaceLineRange(
   const oldCount = end - lineStart + 1;
   const lineDelta = replacementLines.length - oldCount;
 
-  const updated = [
-    ...lines.slice(0, lineStart - 1),
-    ...replacementLines,
-    ...lines.slice(end),
-  ];
+  const updated = [...lines.slice(0, lineStart - 1), ...replacementLines, ...lines.slice(end)];
   return {
     content: updated.join(eol) + (trailingNewline ? eol : ''),
     lineDelta,
@@ -256,39 +252,44 @@ function fixWeakPasswordHashing(
   }
 
   if (/\.(?:c|m)?[jt]sx?$/i.test(lowerPath)) {
-    const res = replaceLineRange(fileContent, finding.line, finding.lineEnd, (segment, fullText) => {
-      const memberHash =
-        /([\w$]+)\.createHash\(\s*['"](?:md5|md4|sha1|sha-1|sha256|sha512)['"]\s*\)\.update\(\s*([^)]+?)\s*\)\.digest\([^)]*\)/i;
-      if (memberHash.test(segment)) {
-        return segment.replace(
-          memberHash,
-          (_m, cryptoIdent: string, pwExpr: string) =>
-            `${cryptoIdent}.scryptSync(${pwExpr.trim()}, ${cryptoIdent}.randomBytes(16), 64).toString('hex')`,
-        );
-      }
+    const res = replaceLineRange(
+      fileContent,
+      finding.line,
+      finding.lineEnd,
+      (segment, fullText) => {
+        const memberHash =
+          /([\w$]+)\.createHash\(\s*['"](?:md5|md4|sha1|sha-1|sha256|sha512)['"]\s*\)\.update\(\s*([^)]+?)\s*\)\.digest\([^)]*\)/i;
+        if (memberHash.test(segment)) {
+          return segment.replace(
+            memberHash,
+            (_m, cryptoIdent: string, pwExpr: string) =>
+              `${cryptoIdent}.scryptSync(${pwExpr.trim()}, ${cryptoIdent}.randomBytes(16), 64).toString('hex')`,
+          );
+        }
 
-      const usesEsm = /^\s*import\s+/m.test(fullText);
-      if (!usesEsm) {
-        const directCreateHash =
-          /\bcreateHash\(\s*['"](?:md5|md4|sha1|sha-1|sha256|sha512)['"]\s*\)\.update\(\s*([^)]+?)\s*\)\.digest\([^)]*\)/i;
-        if (directCreateHash.test(segment)) {
-          return segment.replace(
-            directCreateHash,
-            (_m, pwExpr: string) =>
-              `require('crypto').scryptSync(${pwExpr.trim()}, require('crypto').randomBytes(16), 64).toString('hex')`,
-          );
+        const usesEsm = /^\s*import\s+/m.test(fullText);
+        if (!usesEsm) {
+          const directCreateHash =
+            /\bcreateHash\(\s*['"](?:md5|md4|sha1|sha-1|sha256|sha512)['"]\s*\)\.update\(\s*([^)]+?)\s*\)\.digest\([^)]*\)/i;
+          if (directCreateHash.test(segment)) {
+            return segment.replace(
+              directCreateHash,
+              (_m, pwExpr: string) =>
+                `require('crypto').scryptSync(${pwExpr.trim()}, require('crypto').randomBytes(16), 64).toString('hex')`,
+            );
+          }
+          const helperHash = /\b(?:md5|sha1)\(\s*([^)]+?)\s*\)/i;
+          if (helperHash.test(segment)) {
+            return segment.replace(
+              helperHash,
+              (_m, pwExpr: string) =>
+                `require('crypto').scryptSync(${pwExpr.trim()}, require('crypto').randomBytes(16), 64).toString('hex')`,
+            );
+          }
         }
-        const helperHash = /\b(?:md5|sha1)\(\s*([^)]+?)\s*\)/i;
-        if (helperHash.test(segment)) {
-          return segment.replace(
-            helperHash,
-            (_m, pwExpr: string) =>
-              `require('crypto').scryptSync(${pwExpr.trim()}, require('crypto').randomBytes(16), 64).toString('hex')`,
-          );
-        }
-      }
-      return null;
-    });
+        return null;
+      },
+    );
     if (res) {
       return {
         patchedContent: res.content,
@@ -374,8 +375,7 @@ function fixHardcodedSecret(
       finding.lineEnd,
       (segment, fullText) => {
         // Case A: Quoted object property (`"password": "value"` or `'api-key': 'value'`)
-        const quotedProp =
-          /(['"])([A-Za-z_$][\w$.-]*)\1(\s*:\s*)(['"`])(?:\\.|(?!\4)[^\\\r\n])+\4/;
+        const quotedProp = /(['"])([A-Za-z_$][\w$.-]*)\1(\s*:\s*)(['"`])(?:\\.|(?!\4)[^\\\r\n])+\4/;
         const qm = quotedProp.exec(segment);
         if (qm) {
           const envName = allocateEnvName(qm[2]!, fullText);
@@ -383,8 +383,7 @@ function fixHardcodedSecret(
         }
 
         // Case B: Unquoted property or assignment (`password: "value"`, `const apiKey = 'value'`)
-        const unquotedAssign =
-          /([A-Za-z_$][\w$]*)\s*([:=])\s*(['"`])(?:\\.|(?!\3)[^\\\r\n])+\3/;
+        const unquotedAssign = /([A-Za-z_$][\w$]*)\s*([:=])\s*(['"`])(?:\\.|(?!\3)[^\\\r\n])+\3/;
         const um = unquotedAssign.exec(segment);
         if (um) {
           const envName = allocateEnvName(um[1]!, fullText);
@@ -466,8 +465,9 @@ function fixHardcodedSecret(
       finding.line,
       finding.lineEnd,
       (segment, fullText) => {
-        const pyDict =
-          /(['"])([A-Za-z_][\w.-]*)\1(\s*:\s*)(['"])(?:\\.|(?!\4)[^\\\r\n])+\4/.exec(segment);
+        const pyDict = /(['"])([A-Za-z_][\w.-]*)\1(\s*:\s*)(['"])(?:\\.|(?!\4)[^\\\r\n])+\4/.exec(
+          segment,
+        );
         if (pyDict) {
           const envName = allocateEnvName(pyDict[2]!, fullText);
           return segment.replace(

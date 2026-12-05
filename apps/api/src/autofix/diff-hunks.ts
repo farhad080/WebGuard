@@ -203,9 +203,7 @@ export function formatUnifiedDiffFromHunks(
 }
 
 /** Converts stored side effects into user-facing `{ file, description }` entries. */
-export function buildSideEffectItems(
-  details?: FindingFixSideEffects,
-): FindingFixSideEffectItem[] {
+export function buildSideEffectItems(details?: FindingFixSideEffects): FindingFixSideEffectItem[] {
   if (!details) return [];
   const items: FindingFixSideEffectItem[] = [];
 

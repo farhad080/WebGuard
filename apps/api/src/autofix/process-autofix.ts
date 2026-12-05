@@ -130,10 +130,7 @@ function locateCurrentFindingOnFile(
   )[0];
 }
 
-function formatRemediationSteps(
-  remediationSteps: readonly string[],
-  fallback: string,
-): string {
+function formatRemediationSteps(remediationSteps: readonly string[], fallback: string): string {
   return remediationSteps.length > 0
     ? remediationSteps.map((s, i) => `${i + 1}. ${s}`).join('\n')
     : fallback;
@@ -300,8 +297,7 @@ export async function processAutoFixJob(
             method: 'none',
             attempts: 0,
             needsManualFix: true,
-            suggestedRemediation:
-              manualCheck.suggestedRemediation ?? item.normalized.fixSuggestion,
+            suggestedRemediation: manualCheck.suggestedRemediation ?? item.normalized.fixSuggestion,
           });
           processedCount++;
           await prisma.autoFixJob.updateMany({
@@ -366,9 +362,7 @@ export async function processAutoFixJob(
               data: { progressFixed: processedCount },
             });
             const remainingIds = new Set(batch.remaining.map((r) => r.id));
-            postDeterministicQueue = fixableQueue.filter((q) =>
-              remainingIds.has(q.normalized.id),
-            );
+            postDeterministicQueue = fixableQueue.filter((q) => remainingIds.has(q.normalized.id));
           } else {
             // Restore original before falling back to individual attempts or LLM.
             await writeFile(absFile, backupBeforeBatch, 'utf8');
@@ -414,9 +408,7 @@ export async function processAutoFixJob(
             }
             await writeFile(absFile, singleDet.patchedContent, 'utf8');
             const syn = await checkFileSyntax(absFile, relFile);
-            const post = syn.ok
-              ? await scanFileWithWebGuard(extractDir, relFile, detectors)
-              : null;
+            const post = syn.ok ? await scanFileWithWebGuard(extractDir, relFile, detectors) : null;
             const wg =
               syn.ok && post
                 ? verifyFileFindingsAfterPatch(
@@ -463,7 +455,11 @@ export async function processAutoFixJob(
       }
 
       // Phase C: Remaining findings require Qwen2.5-Coder LLM
-      for (const { normalized: finding, remediationSteps, templateFailureReason } of postDeterministicQueue) {
+      for (const {
+        normalized: finding,
+        remediationSteps,
+        templateFailureReason,
+      } of postDeterministicQueue) {
         const stepsText = formatRemediationSteps(remediationSteps, finding.fixSuggestion);
 
         // Problem 1: When LLM is unavailable, NEVER report "failed_verification" — record under
@@ -614,7 +610,10 @@ export async function processAutoFixJob(
 
           // Shifted-region WebGuard verification
           const oldBlockLines = block.endLine - block.startLine + 1;
-          const newBlockLines = candidateBlock.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n').length;
+          const newBlockLines = candidateBlock
+            .replace(/\r\n/g, '\n')
+            .replace(/\n$/, '')
+            .split('\n').length;
           const lineDelta = newBlockLines - oldBlockLines;
 
           const postScan = await scanFileWithWebGuard(extractDir, relFile, detectors);
@@ -637,7 +636,9 @@ export async function processAutoFixJob(
           if (manifestCheck.added.length > 0) {
             await manifestCheck.commit();
             for (const dep of manifestCheck.added) {
-              if (!addedDependencies.some((d) => d.name === dep.name && d.manifest === dep.manifest)) {
+              if (
+                !addedDependencies.some((d) => d.name === dep.name && d.manifest === dep.manifest)
+              ) {
                 addedDependencies.push(dep);
               }
               installCommands.add(dep.installCommand);

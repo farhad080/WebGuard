@@ -903,14 +903,14 @@ users 1──* projects 1──* scans 1──* findings
                               └──* artifacts
 ```
 
-| Table                   | Purpose                                                          | Key columns                                                                                                                                               |
-| ----------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `users`                 | Account owners                                                   | `email` (unique), `password_hash`                                                                                                                         |
-| `projects`              | A website codebase owned by a user                               | `user_id → users`, `name`                                                                                                                                 |
-| `scans`                 | One analysis run of a project                                    | `project_id → projects`, `status` (`queued`/`running`/`completed`/`failed`), `started_at`, `finished_at`, `summary_json`, `stats_json` (Project Overview) |
-| `findings`              | A detected vulnerability at a file/line                          | `scan_id → scans`, `detector_id`, `owasp_category`, `severity`, `confidence` (0–1), `file_path`, `line_start`, `line_end`, `snippet`, `fix_suggestion`    |
-| `artifacts`             | Files produced for a scan (uploaded ZIP, extracted tree, report) | `scan_id → scans`, `kind` (`raw_zip`/`extracted`/`report`), `storage_key`                                                                                 |
-| `password_reset_tokens` | Single-use password reset links                                  | `user_id → users`, `token_hash` (unique, SHA-256), `expires_at`, `used_at`                                                                                |
+| Table                   | Purpose                                                          | Key columns                                                                                                                                                 |
+| ----------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `users`                 | Account owners                                                   | `email` (unique), `password_hash`                                                                                                                           |
+| `projects`              | A website codebase owned by a user                               | `user_id → users`, `name`                                                                                                                                   |
+| `scans`                 | One analysis run of a project                                    | `project_id → projects`, `status` (`queued`/`running`/`completed`/`failed`), `started_at`, `finished_at`, `summary_json`, `stats_json` (Project Overview)   |
+| `findings`              | A detected vulnerability at a file/line                          | `scan_id → scans`, `detector_id`, `owasp_category`, `severity`, `confidence` (0–1), `file_path`, `line_start`, `line_end`, `snippet`, `fix_suggestion`      |
+| `artifacts`             | Files produced for a scan (uploaded ZIP, extracted tree, report) | `scan_id → scans`, `kind` (`raw_zip`/`extracted`/`report`), `storage_key`                                                                                   |
+| `password_reset_tokens` | Single-use password reset links                                  | `user_id → users`, `token_hash` (unique, SHA-256), `expires_at`, `used_at`                                                                                  |
 | `auto_fix_jobs`         | Background Auto-Fix runs and expiring repaired archives          | `user_id → users`, `project_id → projects?`, `status`, `progress_fixed`, `progress_total`, `summary_json`, `report_markdown`, `fixed_zip_key`, `expires_at` |
 
 All foreign keys cascade on delete (deleting a project removes its scans, findings, and
@@ -994,6 +994,7 @@ ollama serve
 Default settings in `config/autofix.json` already match Ollama (`http://localhost:11434/v1/chat/completions`, model `qwen2.5-coder:7b`). To swap to a smaller or larger model (`qwen2.5-coder:3b`, `qwen2.5-coder:14b`, `qwen2.5-coder:32b`), change `AUTOFIX_LLM_MODEL` in `.env` or `llm.model` in `config/autofix.json` — no code changes needed.
 
 **Startup LLM health check & `llm_unavailable` fallback:**
+
 - At the beginning of every Auto-Fix job, the worker queries `GET /v1/models` (or `/api/tags` / a 1-token probe) on the configured `AUTOFIX_LLM_ENDPOINT` to verify the server is reachable and `AUTOFIX_LLM_MODEL` is actually installed.
 - If Ollama is stopped, unreachable, or returns `404` (`model 'qwen2.5-coder:7b' not found`), WebGuard **does not waste retries** calling the LLM: it marks the job `llm_unavailable` with the exact pull command (`ollama pull qwen2.5-coder:7b`), still applies and verifies all deterministic rule templates (weak password hashes, hardcoded secrets + `.env.example`, plain-text `innerHTML` → `textContent`), and lists the skipped LLM findings under **Not attempted: LLM unavailable** instead of **Fix Failed Verification**.
 - Retries (`AUTOFIX_MAX_RETRIES`) are only used for transient timeouts, `5xx` responses, or candidate patches that fail syntax/structure/WebGuard verification.
@@ -1018,34 +1019,34 @@ AUTOFIX_LLM_ENDPOINT=http://localhost:8000/v1/chat/completions
 
 All endpoints require `Authorization: Bearer <token>` and enforce strict user ownership (`404` for any other user; `410` once a download expires).
 
-| Method | Path                        | Notes                                                                                      |
-| ------ | --------------------------- | ------------------------------------------------------------------------------------------ |
-| POST   | `/api/autofix`              | Multipart `.zip` upload (`file`, optional `projectId`) → `201` queued `AutoFixJob`         |
-| POST   | `/api/projects/:id/autofix` | Multipart `.zip` upload scoped to an owned project → `201` queued `AutoFixJob`             |
-| GET    | `/api/autofix`              | Current user's recent Auto-Fix jobs (optional `?projectId=`)                               |
-| GET    | `/api/autofix/:id`          | Live job status (`queued`/`scanning`/`fixing`/`verifying`/`completed`/`failed`) + summary  |
-| GET    | `/api/autofix/:id/report`   | Raw `WEBGUARD_FIX_REPORT.md` Markdown                                                      |
-| GET    | `/api/autofix/:id/download` | Streams the repaired `.zip` to the uploading user (`410` after `AUTOFIX_DOWNLOAD_TTL_MS`)  |
+| Method | Path                        | Notes                                                                                     |
+| ------ | --------------------------- | ----------------------------------------------------------------------------------------- |
+| POST   | `/api/autofix`              | Multipart `.zip` upload (`file`, optional `projectId`) → `201` queued `AutoFixJob`        |
+| POST   | `/api/projects/:id/autofix` | Multipart `.zip` upload scoped to an owned project → `201` queued `AutoFixJob`            |
+| GET    | `/api/autofix`              | Current user's recent Auto-Fix jobs (optional `?projectId=`)                              |
+| GET    | `/api/autofix/:id`          | Live job status (`queued`/`scanning`/`fixing`/`verifying`/`completed`/`failed`) + summary |
+| GET    | `/api/autofix/:id/report`   | Raw `WEBGUARD_FIX_REPORT.md` Markdown                                                     |
+| GET    | `/api/autofix/:id/download` | Streams the repaired `.zip` to the uploading user (`410` after `AUTOFIX_DOWNLOAD_TTL_MS`) |
 
 ### Auto-Fix configuration (`config/autofix.json` & `.env`)
 
 Defaults live in [`config/autofix.json`](config/autofix.json); environment variables override any field at runtime:
 
-| Variable / `config/autofix.json` key               | Default                                         | Purpose                                                      |
-| -------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------ |
-| `AUTOFIX_CONFIG_PATH`                              | `config/autofix.json`                           | Path to JSON config file                                     |
-| `AUTOFIX_LLM_ENABLED` / `llm.enabled`              | `true`                                          | Set `false` to run deterministic templates only              |
-| `AUTOFIX_LLM_MODEL` / `llm.model`                  | `qwen2.5-coder:7b`                              | Model tag/ID (`3b`, `7b`, `14b`, `32b`, or HF repo name)     |
-| `AUTOFIX_LLM_ENDPOINT` / `llm.endpointUrl`         | `http://localhost:11434/v1/chat/completions`    | OpenAI-compatible chat completions URL (Ollama or vLLM)      |
-| `AUTOFIX_LLM_API_KEY` / `llm.apiKey`               | unset                                           | Optional Bearer token for remote/authenticated vLLM servers  |
-| `AUTOFIX_LLM_TEMPERATURE` / `llm.temperature`      | `0.2`                                           | Low sampling temperature for deterministic code generation   |
-| `AUTOFIX_LLM_TIMEOUT_MS` / `llm.timeoutMs`         | `60000`                                         | Per-request HTTP timeout (ms)                                |
-| `AUTOFIX_MAX_RETRIES` / `llm.maxRetries`           | `2`                                             | Verification retry attempts (includes failure reason)        |
-| `AUTOFIX_MAX_UPLOAD_MB` / `limits.maxUploadMb`     | `512`                                           | Max `.zip` upload size for Auto-Fix (MB)                     |
-| `AUTOFIX_MAX_EXTRACTED_MB` / `limits.maxExtractedMb` | `2048`                                        | Max uncompressed archive size (MB)                           |
-| `AUTOFIX_MAX_EXTRACTED_FILES` / `limits.maxExtractedFiles` | `100000`                                | Max extracted files + directories                            |
-| `AUTOFIX_MAX_DIR_DEPTH` / `limits.maxDirectoryDepth` | `64`                                          | Max nested directory depth (zip-bomb guard)                  |
-| `AUTOFIX_DOWNLOAD_TTL_MS` / `limits.downloadTtlMs` | `21600000` (6 h)                                | Expiration window before repaired `.zip` files are deleted   |
+| Variable / `config/autofix.json` key                       | Default                                      | Purpose                                                     |
+| ---------------------------------------------------------- | -------------------------------------------- | ----------------------------------------------------------- |
+| `AUTOFIX_CONFIG_PATH`                                      | `config/autofix.json`                        | Path to JSON config file                                    |
+| `AUTOFIX_LLM_ENABLED` / `llm.enabled`                      | `true`                                       | Set `false` to run deterministic templates only             |
+| `AUTOFIX_LLM_MODEL` / `llm.model`                          | `qwen2.5-coder:7b`                           | Model tag/ID (`3b`, `7b`, `14b`, `32b`, or HF repo name)    |
+| `AUTOFIX_LLM_ENDPOINT` / `llm.endpointUrl`                 | `http://localhost:11434/v1/chat/completions` | OpenAI-compatible chat completions URL (Ollama or vLLM)     |
+| `AUTOFIX_LLM_API_KEY` / `llm.apiKey`                       | unset                                        | Optional Bearer token for remote/authenticated vLLM servers |
+| `AUTOFIX_LLM_TEMPERATURE` / `llm.temperature`              | `0.2`                                        | Low sampling temperature for deterministic code generation  |
+| `AUTOFIX_LLM_TIMEOUT_MS` / `llm.timeoutMs`                 | `60000`                                      | Per-request HTTP timeout (ms)                               |
+| `AUTOFIX_MAX_RETRIES` / `llm.maxRetries`                   | `2`                                          | Verification retry attempts (includes failure reason)       |
+| `AUTOFIX_MAX_UPLOAD_MB` / `limits.maxUploadMb`             | `512`                                        | Max `.zip` upload size for Auto-Fix (MB)                    |
+| `AUTOFIX_MAX_EXTRACTED_MB` / `limits.maxExtractedMb`       | `2048`                                       | Max uncompressed archive size (MB)                          |
+| `AUTOFIX_MAX_EXTRACTED_FILES` / `limits.maxExtractedFiles` | `100000`                                     | Max extracted files + directories                           |
+| `AUTOFIX_MAX_DIR_DEPTH` / `limits.maxDirectoryDepth`       | `64`                                         | Max nested directory depth (zip-bomb guard)                 |
+| `AUTOFIX_DOWNLOAD_TTL_MS` / `limits.downloadTtlMs`         | `21600000` (6 h)                             | Expiration window before repaired `.zip` files are deleted  |
 
 ## Configuration
 

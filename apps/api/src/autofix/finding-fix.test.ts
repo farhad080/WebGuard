@@ -96,7 +96,9 @@ beforeEach(async () => {
   setFindingFixTestOptions({});
   await resetDatabase();
   await getScanQueue().obliterate({ force: true });
-  await getStorage().deletePrefix('scans').catch(() => undefined);
+  await getStorage()
+    .deletePrefix('scans')
+    .catch(() => undefined);
   alice = (await createUserWithToken('alice@example.com')).auth;
   bob = (await createUserWithToken('bob@example.com')).auth;
   const projRes = await request(app)
@@ -161,10 +163,9 @@ describe('Per-finding Fix (POST /api/findings/:id/fix, /apply, /undo)', () => {
       ['post', '/cancel'],
       ['post', '/undo'],
     ] as const) {
-      const res = await request(app)[method](`/api/findings/${sqli.id}/fix${suffix}`).set(
-        'Authorization',
-        bob,
-      );
+      const res = await request(app)
+        [method](`/api/findings/${sqli.id}/fix${suffix}`)
+        .set('Authorization', bob);
       expect(res.status).toBe(404);
     }
 

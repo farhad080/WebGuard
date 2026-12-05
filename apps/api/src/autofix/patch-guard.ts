@@ -30,7 +30,12 @@ function stripCommentsAndBlankLines(code: string): string[] {
   const withoutBlock = code.replace(/\/\*[\s\S]*?\*\//g, '');
   return withoutBlock
     .split(/\r?\n/)
-    .map((l) => l.replace(/\/\/.*$/, '').replace(/^\s*#.*$/, '').trim())
+    .map((l) =>
+      l
+        .replace(/\/\/.*$/, '')
+        .replace(/^\s*#.*$/, '')
+        .trim(),
+    )
     .filter((l) => l.length > 0);
 }
 

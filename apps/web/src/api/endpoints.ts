@@ -102,9 +102,7 @@ export const api = {
 
   // auto-fix
   listAutoFixJobs: (projectId?: string) =>
-    apiJson<AutoFixJob[]>(
-      `/api/autofix${projectId ? `?projectId=${enc(projectId)}` : ''}`,
-    ),
+    apiJson<AutoFixJob[]>(`/api/autofix${projectId ? `?projectId=${enc(projectId)}` : ''}`),
   getAutoFixJob: (jobId: string) => apiJson<AutoFixJob>(`/api/autofix/${enc(jobId)}`),
   downloadAutoFixZip: async (jobId: string): Promise<Blob> => {
     const res = await apiFetch(`/api/autofix/${enc(jobId)}/download`);

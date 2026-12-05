@@ -148,8 +148,7 @@ export function verifyShiftedFixesOnFile(
 
     const beforeInRegion = beforeFindings.filter(
       (f) =>
-        f.detectorId === vulnType &&
-        overlaps(f.lineStart, f.lineEnd, winBeforeStart, winBeforeEnd),
+        f.detectorId === vulnType && overlaps(f.lineStart, f.lineEnd, winBeforeStart, winBeforeEnd),
     ).length;
 
     const editsInRegion = edits.filter(
@@ -160,8 +159,7 @@ export function verifyShiftedFixesOnFile(
 
     const afterInRegion = afterFindings.filter(
       (f) =>
-        f.detectorId === vulnType &&
-        overlaps(f.lineStart, f.lineEnd, winAfterStart, winAfterEnd),
+        f.detectorId === vulnType && overlaps(f.lineStart, f.lineEnd, winAfterStart, winAfterEnd),
     );
 
     const expectedMaxRemaining = Math.max(0, beforeInRegion - editsInRegion);
@@ -217,8 +215,7 @@ export function verifyShiftedFixesOnFile(
             Math.abs(p.expectedLine - af.lineStart) <= 5),
       )
       .sort(
-        (a, b) =>
-          Math.abs(a.expectedLine - af.lineStart) - Math.abs(b.expectedLine - af.lineStart),
+        (a, b) => Math.abs(a.expectedLine - af.lineStart) - Math.abs(b.expectedLine - af.lineStart),
       )[0];
 
     if (!match) {

@@ -230,11 +230,7 @@ export function ProjectDetailPage() {
         )}
 
         {progress !== null && progress < 1 && (
-          <button
-            type="button"
-            className="btn btn-small btn-ghost"
-            onClick={cancelActiveUpload}
-          >
+          <button type="button" className="btn btn-small btn-ghost" onClick={cancelActiveUpload}>
             Cancel upload
           </button>
         )}

@@ -17,9 +17,7 @@ let cachedPythonBin: string | null | undefined;
 async function resolvePhpBinary(): Promise<string | null> {
   if (cachedPhpBin !== undefined) return cachedPhpBin;
   const candidates =
-    process.platform === 'win32'
-      ? ['php', 'C:\\xampp\\php\\php.exe', 'C:\\php\\php.exe']
-      : ['php'];
+    process.platform === 'win32' ? ['php', 'C:\\xampp\\php\\php.exe', 'C:\\php\\php.exe'] : ['php'];
   for (const bin of candidates) {
     if (bin.includes(path.sep) && !existsSync(bin)) continue;
     try {
@@ -162,7 +160,11 @@ export async function checkFileSyntax(
   if (lang === 'javascript' || lang === 'typescript') {
     const registry = createDefaultParserRegistry();
     if (registry.supports(lang)) {
-      const parsed = registry.parse({ path: relativeFilePath, language: lang, sourceText: content });
+      const parsed = registry.parse({
+        path: relativeFilePath,
+        language: lang,
+        sourceText: content,
+      });
       if (parsed.parseError) {
         const loc = parsed.parseError.line ? ` (line ${parsed.parseError.line})` : '';
         return {

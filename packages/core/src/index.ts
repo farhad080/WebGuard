@@ -548,13 +548,7 @@ export interface ScanStatsResponse {
 // ---------------------------------------------------------------------------
 
 export type AutoFixStatus =
-  | 'queued'
-  | 'scanning'
-  | 'fixing'
-  | 'verifying'
-  | 'completed'
-  | 'llm_unavailable'
-  | 'failed';
+  'queued' | 'scanning' | 'fixing' | 'verifying' | 'completed' | 'llm_unavailable' | 'failed';
 
 /** Normalized scanner finding structure fed into the Auto-Fix pipeline. */
 export interface NormalizedAutoFixFinding {
@@ -573,10 +567,7 @@ export interface NormalizedAutoFixFinding {
 }
 
 export type AutoFixOutcome =
-  | 'fixed'
-  | 'failed_verification'
-  | 'llm_unavailable'
-  | 'needs_manual_fix';
+  'fixed' | 'failed_verification' | 'llm_unavailable' | 'needs_manual_fix';
 
 export type AutoFixMethod = 'deterministic-template' | 'llm' | 'none';
 

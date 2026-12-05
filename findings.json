@@ -104,9 +104,7 @@
     "cvss_score": 5.8,
     "cvss_vector": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:C/C:L/I:L/A:N",
     "cvss_justification": "স্ক্যান ওয়ার্কার থ্রেড `installNetworkGuard()`-এর মাধ্যমে অফলাইন বিশ্লেষণের দাবি করলেও এটি কেবল `globalThis.fetch` ওভাররাইড করে; কিন্তু Node.js-এর বিল্ট-ইন `node:http`, `node:https`, `node:net`, `node:tls` ও `node:dns` মডিউলগুলো সম্পূর্ণ উন্মুক্ত রাখে।",
-    "affected_files": [
-      "apps/api/src/scans/analyze.ts:109-118"
-    ],
+    "affected_files": ["apps/api/src/scans/analyze.ts:109-118"],
     "snippet": "export function installNetworkGuard(allowNetwork: boolean): () => void {\n  if (allowNetwork) return () => {};\n  const originalFetch = globalThis.fetch;\n  const blocked = (() => {\n    throw new Error('Outbound network is disabled inside scan analysis (OFFLINE=true)');\n  }) as unknown as typeof fetch;\n  globalThis.fetch = blocked;",
     "why_vulnerable": "`apps/api/src/scans/analyze.ts:109-118` ফাইলে `installNetworkGuard(hosts)` ফাংশনটি কেবল `globalThis.fetch`-কে র‍্যাপ করে হোস্টনেম চেক করে। কিন্তু কোনো কাস্টম ডিটেক্টর প্লাগইন বা কম্প্রোমাইজড ডিপেনডেন্সি যদি `http.request`, `https.get`, বা `net.Socket.prototype.connect` কল করে, তবে গার্ডটি তা মোটেও আটকাতে পারে না।",
     "poc": "ওয়ার্কার থ্রেডের ভেতর `hosts = []` (অফলাইন মোড) অবস্থায় `fetch('https://example.com')` কল করলে এরর থ্রো করে, কিন্তু `import('node:https').then(h => h.get('https://example.com'))` কল করলে কোনো বাধা ছাড়াই আউটবাউন্ড সংযোগ স্থাপিত হয়।",
@@ -148,10 +146,7 @@
     "cvss_score": 5.3,
     "cvss_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N",
     "cvss_justification": "ডেটাবেসে পাসওয়ার্ড রিসেট টোকেনের SHA-256 হ্যাশ সংরক্ষণ করা হলেও, `NODE_ENV !== 'production'` অবস্থায় `ConsoleMailer` কাঁচা (Unhashed) রিসেট টোকেনসহ সম্পূর্ণ ইউআরএল প্লেইনটেক্সটে `stdout` কনসোলে প্রিন্ট করে।",
-    "affected_files": [
-      "apps/api/src/auth/mailer.ts:12-18",
-      "apps/api/src/auth/routes.ts:132-135"
-    ],
+    "affected_files": ["apps/api/src/auth/mailer.ts:12-18", "apps/api/src/auth/routes.ts:132-135"],
     "snippet": "// apps/api/src/auth/mailer.ts:12-17\nexport class ConsoleMailer implements Mailer {\n  async sendPasswordReset(to: string, resetUrl: string): Promise<void> {\n    // eslint-disable-next-line no-console\n    console.log(`[mailer:dev] password reset for ${to}: ${resetUrl}`);\n  }\n}",
     "why_vulnerable": "`apps/api/src/auth/mailer.ts:12-18` ফাইলে `createDefaultMailer` ফাংশনটি `NODE_ENV !== 'production'` হলেই (অর্থাৎ `development`, `staging`, `qa`, বা `NODE_ENV` আনসেট থাকলে) `ConsoleMailer` ব্যবহার করে, যা `console.log('[mailer:dev] password reset for ' + to + ': ' + resetUrl)` প্রিন্ট করে।",
     "poc": "আমাদের লাইভ টেস্টের সময় `POST /api/auth/forgot-password` কল করার সাথে সাথে সার্ভার কনসোল লগে নিচের লাইনটি প্রিন্ট হয়েছে: `[mailer:dev] password reset for demo@webguard.local: http://localhost:5173/reset-password?token=yc_hIJ8idcWzTC16FRpajfmDMeqZsMZnZ649PbLCFT0`।",
@@ -216,10 +211,7 @@
     "cvss_score": 3.1,
     "cvss_vector": "CVSS:3.1/AV:A/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N",
     "cvss_justification": "`docker-compose.yml` ফাইলে পোর্ট ম্যাপিংয়ে `127.0.0.1` লুপব্যাক অ্যাড্রেস উল্লেখ না করায় পাসওয়ার্ডবিহীন Redis সার্ভার এবং ডিফল্ট পাসওয়ার্ডযুক্ত PostgreSQL সার্ভার হোস্টের সব নেটওয়ার্ক ইন্টারফেসে (`0.0.0.0`) উন্মুক্ত হয়ে থাকে।",
-    "affected_files": [
-      "docker-compose.yml:9-10",
-      "docker-compose.yml:22-23"
-    ],
+    "affected_files": ["docker-compose.yml:9-10", "docker-compose.yml:22-23"],
     "snippet": "// docker-compose.yml:9-10 & 22-23\nports:\n  - '${POSTGRES_PORT:-5432}:5432'\n...\nports:\n  - '${REDIS_PORT:-6379}:6379'",
     "why_vulnerable": "`docker-compose.yml:9-10, 22-23` লাইনে `ports: - '${POSTGRES_PORT:-5432}:5432'` এবং `'${REDIS_PORT:-6379}:6379'` লেখা হয়েছে এবং `redis:7-alpine` সার্ভিসে কোনো `--requirepass` কনফিগার করা হয়নি।",
     "poc": "`docker-compose.yml` পরীক্ষা করলে দেখা যায় উভয় পোর্টই `0.0.0.0`-এ বাইন্ড হয় এবং Redis-এ কোনো অথেনটিকেশন নেই।",

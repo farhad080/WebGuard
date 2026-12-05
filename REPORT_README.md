@@ -3,6 +3,7 @@
 This workspace contains the complete technical documentation (Part A) and security assessment deliverables (Part B) for the **WebGuard** project in both **Bengali (বাংলা)** and **English**:
 
 ## Deliverables Included
+
 1. **`security_report_bn.pdf`** — The complete 16-chapter technical documentation (Part A) and security assessment report (Part B) written in Bengali (বাংলা), rendered with embedded Bengali (`Noto Sans Bengali` / `Kalpurush`) and monospace (`Consolas`) fonts and 15 live UI screenshots.
 2. **`security_report_en.pdf`** — The complete 16-chapter technical documentation (Part A) and security assessment report (Part B) written in English, with all 15 embedded live UI screenshots, architecture/engine SVG diagrams, and Part B charts.
 3. **`findings.json` / `findings.csv` & `findings_en.json`** — Structured JSON and CSV exports of all 10 Part B security findings (`VULN-001` through `VULN-010`) discovered in WebGuard's own codebase and dependencies.
@@ -12,6 +13,7 @@ This workspace contains the complete technical documentation (Part A) and securi
 ## How to Regenerate Both Reports
 
 ### Prerequisites
+
 - Node.js 20+ and npm 10+
 - PostgreSQL 16+ (`localhost:5432`, user `webguard`, password `webguard`, databases `webguard` and `webguard_test`)
 - Redis 7+ (`localhost:6379`)
@@ -19,6 +21,7 @@ This workspace contains the complete technical documentation (Part A) and securi
 - Google Chrome or Playwright Chromium (`C:\Program Files\Google\Chrome\Application\chrome.exe`)
 
 ### Steps
+
 1. **Install dependencies and build packages:**
    ```bash
    cd "c:\Security testing\WebGuard"

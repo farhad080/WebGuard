@@ -1,4 +1,9 @@
-import { createDefaultParserRegistry, detectLanguage, walk, type AstNode } from '@webguard/analysis';
+import {
+  createDefaultParserRegistry,
+  detectLanguage,
+  walk,
+  type AstNode,
+} from '@webguard/analysis';
 
 export interface LineSpan {
   /** 1-based inclusive start line in the original file. */
@@ -279,8 +284,7 @@ export function verifyPatchScopeGuard(params: {
     suffix++;
   }
 
-  const unchanged =
-    prefix === origLines.length && origLines.length === adjustedNewLines.length;
+  const unchanged = prefix === origLines.length && origLines.length === adjustedNewLines.length;
   if (unchanged) {
     return { ok: false, reason: 'Patch made no changes to the source file' };
   }
@@ -319,11 +323,7 @@ export function verifyPatchScopeGuard(params: {
     const adjustedText = adjustedNewLines.join('\n');
     const beforeTopCount = countTopLevelStatements(filePath, beforeFileContent);
     const afterTopCount = countTopLevelStatements(filePath, adjustedText);
-    if (
-      beforeTopCount !== null &&
-      afterTopCount !== null &&
-      afterTopCount > beforeTopCount + 1
-    ) {
+    if (beforeTopCount !== null && afterTopCount !== null && afterTopCount > beforeTopCount + 1) {
       return {
         ok: false,
         reason: `Scope guard rejected patch: added ${afterTopCount - beforeTopCount} extra top-level statements outside the finding's scope`,

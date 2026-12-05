@@ -167,13 +167,8 @@ export class ExtractorService {
 
   /** Extracts `zipPath` into `destDir` (created if missing). Throws ExtractionError on unsafe input. */
   async extract(zipPath: string, destDir: string): Promise<ExtractionResult> {
-    const {
-      maxTotalBytes,
-      maxFiles,
-      maxCompressionRatio,
-      ratioCheckMinBytes,
-      maxDirectoryDepth,
-    } = this.limits;
+    const { maxTotalBytes, maxFiles, maxCompressionRatio, ratioCheckMinBytes, maxDirectoryDepth } =
+      this.limits;
     const ignored = new Set(this.limits.ignoredDirs ?? []);
     await mkdir(destDir, { recursive: true });
 

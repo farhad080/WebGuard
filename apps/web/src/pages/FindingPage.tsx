@@ -68,9 +68,7 @@ function useFindingFixController(finding: Finding | undefined): FindingFixContro
     },
     refetchInterval: (q) => {
       const s = q.state.data;
-      return s?.status === 'fixing' || s?.state === 'fixing'
-        ? findingFixPolling.intervalMs
-        : false;
+      return s?.status === 'fixing' || s?.state === 'fixing' ? findingFixPolling.intervalMs : false;
     },
   });
 
@@ -158,17 +156,15 @@ function useFindingFixController(finding: Finding | undefined): FindingFixContro
   };
 }
 
-function FindingFixControl({
-  finding,
-  fix,
-}: {
-  finding: Finding;
-  fix: FindingFixController;
-}) {
+function FindingFixControl({ finding, fix }: { finding: Finding; fix: FindingFixController }) {
   const { status, isFixing } = fix;
   const effectiveStatus = status.status;
 
-  if (!status.sourceAvailable || effectiveStatus === 'unavailable' || status.state === 'unavailable') {
+  if (
+    !status.sourceAvailable ||
+    effectiveStatus === 'unavailable' ||
+    status.state === 'unavailable'
+  ) {
     return (
       <div className="finding-fix-bar" data-testid="finding-fix-unavailable">
         <p className="muted small">

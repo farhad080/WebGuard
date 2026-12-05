@@ -27,10 +27,7 @@ const TAG_BYTES = 32;
 const PHC_RE =
   /^\$(argon2(?:id|i|d))\$v=(\d+)\$m=(\d+),t=(\d+),p=(\d+)\$([A-Za-z0-9+/]+)\$([A-Za-z0-9+/]+)$/;
 
-function deriveArgon2(
-  algorithm: Argon2Algorithm,
-  params: NodeArgon2Parameters,
-): Promise<Buffer> {
+function deriveArgon2(algorithm: Argon2Algorithm, params: NodeArgon2Parameters): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     nodeArgon2!(algorithm, params, (err, key) => {
       if (err) reject(err);

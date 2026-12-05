@@ -56,10 +56,16 @@ export function extractByMarkers(
 }
 
 /** Extracts an exact 1-based line range verbatim from `packages/analysis/src`. */
-export function extractLines(relPath: string, startLine: number, endLine: number): ExtractedSnippet {
+export function extractLines(
+  relPath: string,
+  startLine: number,
+  endLine: number,
+): ExtractedSnippet {
   const lines = readAnalysisLines(relPath);
   if (startLine < 1 || endLine > lines.length || startLine > endLine) {
-    throw new Error(`Invalid line range ${startLine}-${endLine} for ${relPath} (${lines.length} lines)`);
+    throw new Error(
+      `Invalid line range ${startLine}-${endLine} for ${relPath} (${lines.length} lines)`,
+    );
   }
   return {
     relPath: `packages/analysis/src/${relPath}`,
@@ -89,11 +95,49 @@ export function slugify(text: string): string {
 }
 
 const HIGHLIGHT_KEYWORDS = new Set([
-  'import', 'from', 'export', 'const', 'let', 'var', 'function', 'return', 'if', 'else',
-  'for', 'of', 'in', 'while', 'switch', 'case', 'break', 'continue', 'try', 'catch',
-  'throw', 'new', 'async', 'await', 'class', 'extends', 'implements', 'interface', 'type',
-  'readonly', 'true', 'false', 'null', 'undefined', 'def', 'SELECT', 'FROM', 'WHERE',
-  'INSERT', 'UPDATE', 'DELETE', 'OR', 'AND',
+  'import',
+  'from',
+  'export',
+  'const',
+  'let',
+  'var',
+  'function',
+  'return',
+  'if',
+  'else',
+  'for',
+  'of',
+  'in',
+  'while',
+  'switch',
+  'case',
+  'break',
+  'continue',
+  'try',
+  'catch',
+  'throw',
+  'new',
+  'async',
+  'await',
+  'class',
+  'extends',
+  'implements',
+  'interface',
+  'type',
+  'readonly',
+  'true',
+  'false',
+  'null',
+  'undefined',
+  'def',
+  'SELECT',
+  'FROM',
+  'WHERE',
+  'INSERT',
+  'UPDATE',
+  'DELETE',
+  'OR',
+  'AND',
 ]);
 
 /**
@@ -116,7 +160,11 @@ export function highlightCodeHtml(code: string, lang: string): string {
       out += escapeHtml(code.slice(lastIndex, idx));
     }
     const tok = match[0];
-    if (tok.startsWith('//') || tok.startsWith('/*') || (tok.startsWith('#') && lang === 'python')) {
+    if (
+      tok.startsWith('//') ||
+      tok.startsWith('/*') ||
+      (tok.startsWith('#') && lang === 'python')
+    ) {
       out += `<span class="tok-com">${escapeHtml(tok)}</span>`;
     } else if (tok.startsWith('"') || tok.startsWith("'") || tok.startsWith('`')) {
       out += `<span class="tok-str">${escapeHtml(tok)}</span>`;
@@ -155,10 +203,7 @@ export function markdownToHtmlBody(md: string): string {
         }
         let escaped = escapeHtml(part);
         // Markdown links [label](#anchor) or [label](url)
-        escaped = escaped.replace(
-          /\[([^\]]+)\]\(([^)]+)\)/g,
-          '<a href="$2">$1</a>',
-        );
+        escaped = escaped.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
         // Bold **text**
         escaped = escaped.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
         return escaped;
@@ -228,7 +273,11 @@ export function markdownToHtmlBody(md: string): string {
     }
 
     // Markdown table
-    if (line.trim().startsWith('|') && i + 1 < lines.length && /^\|\s*[-:]+/.test(lines[i + 1]!.trim())) {
+    if (
+      line.trim().startsWith('|') &&
+      i + 1 < lines.length &&
+      /^\|\s*[-:]+/.test(lines[i + 1]!.trim())
+    ) {
       const splitRow = (row: string) =>
         row
           .trim()
@@ -283,7 +332,11 @@ export function markdownToHtmlBody(md: string): string {
       !lines[i]!.startsWith('> ') &&
       !/^[-*]\s+/.test(lines[i]!) &&
       !/^\d+\.\s+/.test(lines[i]!) &&
-      !(lines[i]!.trim().startsWith('|') && i + 1 < lines.length && /^\|\s*[-:]+/.test(lines[i + 1]!.trim()))
+      !(
+        lines[i]!.trim().startsWith('|') &&
+        i + 1 < lines.length &&
+        /^\|\s*[-:]+/.test(lines[i + 1]!.trim())
+      )
     ) {
       paraLines.push(lines[i]!);
       i++;

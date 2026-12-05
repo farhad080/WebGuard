@@ -19,8 +19,16 @@ if (typeof window !== 'undefined' && typeof window.localStorage?.setItem !== 'fu
       store.set(String(k), String(v));
     },
   };
-  Object.defineProperty(window, 'localStorage', { configurable: true, writable: true, value: storage });
-  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: storage });
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    writable: true,
+    value: storage,
+  });
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    writable: true,
+    value: storage,
+  });
 }
 
 afterEach(() => {

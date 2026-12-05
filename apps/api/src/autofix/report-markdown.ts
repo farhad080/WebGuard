@@ -150,7 +150,10 @@ export function buildAutoFixReportMarkdown({
       lines.push(`_${summary.llmUnavailableReason}_`, '');
     }
     if (llmSkipped.length === 0) {
-      lines.push('_All detected findings were handled by deterministic templates or manual rules._', '');
+      lines.push(
+        '_All detected findings were handled by deterministic templates or manual rules._',
+        '',
+      );
     } else {
       for (const item of llmSkipped) {
         const f = item.finding;

@@ -99,9 +99,7 @@
     "cvss_score": 5.8,
     "cvss_vector": "CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:C/C:L/I:L/A:N",
     "cvss_justification": "The scan worker claims to enforce an offline analysis boundary via installNetworkGuard(), but only intercepts globalThis.fetch while leaving standard Node.js networking modules completely unguarded.",
-    "affected_files": [
-      "apps/api/src/scans/analyze.ts:109-118"
-    ],
+    "affected_files": ["apps/api/src/scans/analyze.ts:109-118"],
     "snippet": "export function installNetworkGuard(hosts: readonly string[]): void {\n  const original = globalThis.fetch;\n  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {\n    const url = new URL(input instanceof Request ? input.url : String(input));\n    if (!hosts.includes(url.hostname)) {\n      throw new Error(`Network access to ${url.hostname} is disabled for scans`);\n    }\n    return original(input, init);\n  }) as typeof fetch;\n}",
     "why_vulnerable": "`installNetworkGuard` only replaces `globalThis.fetch`. It does not block `http.request`, `https.request`, `http2.connect`, `net.Socket.prototype.connect`, `tls.connect`, or `dns.lookup`, nor does `runAnalysisInThread` spawn the `node:worker_threads` Worker with Node's `--permission` flag or network namespace isolation.",
     "poc": "Inside the worker context when `hosts = []`, `globalThis.fetch('https://example.com')` throws, whereas `import('node:https').then(h => h.get('https://example.com'))` bypasses `installNetworkGuard` completely.",
@@ -141,10 +139,7 @@
     "cvss_score": 5.3,
     "cvss_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N",
     "cvss_justification": "Although the database stores only the SHA-256 hash of the password reset token, ConsoleMailer writes the unhashed token URL directly to standard output whenever NODE_ENV !== 'production'.",
-    "affected_files": [
-      "apps/api/src/auth/mailer.ts:12-18",
-      "apps/api/src/auth/routes.ts:132-135"
-    ],
+    "affected_files": ["apps/api/src/auth/mailer.ts:12-18", "apps/api/src/auth/routes.ts:132-135"],
     "snippet": "// apps/api/src/auth/mailer.ts:12-17\nexport class ConsoleMailer implements Mailer {\n  async sendPasswordReset(to: string, resetUrl: string): Promise<void> {\n    // eslint-disable-next-line no-console\n    console.log(`[mailer:dev] password reset for ${to}: ${resetUrl}`);\n  }\n}",
     "why_vulnerable": "`createDefaultMailer(nodeEnv)` uses `ConsoleMailer` whenever `nodeEnv !== 'production'` (which includes `development`, `staging`, `preview`, or when `NODE_ENV` is unset). `ConsoleMailer` prints `[mailer:dev] password reset for ${to}: ${resetUrl}` containing the raw `?token=<base64url>` query parameter to stdout.",
     "poc": "During our live test run, calling `POST /api/auth/forgot-password` with `{ \"email\": \"demo@webguard.local\" }` printed `[mailer:dev] password reset for demo@webguard.local: http://localhost:5173/reset-password?token=yc_hIJ8idcWzTC16FRpajfmDMeqZsMZnZ649PbLCFT0` directly to stdout.",
@@ -206,10 +201,7 @@
     "cvss_score": 3.1,
     "cvss_vector": "CVSS:3.1/AV:A/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N",
     "cvss_justification": "Port mappings in docker-compose.yml omit the 127.0.0.1 loopback bind address, exposing an unauthenticated Redis server and default-credential PostgreSQL server to the local network.",
-    "affected_files": [
-      "docker-compose.yml:9-10",
-      "docker-compose.yml:22-23"
-    ],
+    "affected_files": ["docker-compose.yml:9-10", "docker-compose.yml:22-23"],
     "snippet": "// docker-compose.yml:9-10 & 22-23\nports:\n  - '${POSTGRES_PORT:-5432}:5432'\n...\nports:\n  - '${REDIS_PORT:-6379}:6379'",
     "why_vulnerable": "In Docker Compose, `'5432:5432'` and `'6379:6379'` bind to `0.0.0.0` on the host (bypassing `ufw`/`iptables` INPUT rules on Linux hosts), and the `redis:7-alpine` service runs with no `--requirepass` authentication.",
     "poc": "Inspect `docker-compose.yml:9-10,22-23`; both ports map to `0.0.0.0` without `127.0.0.1:` prefix and Redis has no password configured.",

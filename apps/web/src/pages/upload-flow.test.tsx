@@ -424,8 +424,7 @@ describe('upload → poll → dashboard', () => {
         responseType = '';
         upload: {
           onprogress:
-            | ((e: { lengthComputable: boolean; loaded: number; total: number }) => void)
-            | null;
+            ((e: { lengthComputable: boolean; loaded: number; total: number }) => void) | null;
         } = { onprogress: null };
         onload: (() => void) | null = null;
         onerror: (() => void) | null = null;
@@ -476,9 +475,7 @@ describe('upload → poll → dashboard', () => {
           ],
         },
       });
-      expect(await screen.findByRole('alert')).toHaveTextContent(
-        /2 files over the 3-file limit/i,
-      );
+      expect(await screen.findByRole('alert')).toHaveTextContent(/2 files over the 3-file limit/i);
 
       // 3b. Resulting ZIP over maxUploadMb states exact MB over the upload limit
       const highEntropyA = crypto.getRandomValues(new Uint8Array(65_536));
@@ -493,9 +490,9 @@ describe('upload → poll → dashboard', () => {
           file: new File([highEntropyB], 'blob-b.js', { type: 'text/javascript' }),
         },
       ]);
-      await expect(
-        buildStreamingFolderZip(selOverZip, { maxUploadMb: 0.1 }),
-      ).rejects.toThrow(/over the 0\.1 MB upload limit/i);
+      await expect(buildStreamingFolderZip(selOverZip, { maxUploadMb: 0.1 })).rejects.toThrow(
+        /over the 0\.1 MB upload limit/i,
+      );
 
       // 4. Folder name containing HTML (`<img src=x onerror=alert(1)>`) is escaped as text + midway cancel works
       fireEvent.change(folderInput, {

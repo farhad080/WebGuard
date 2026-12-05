@@ -1,4 +1,9 @@
-import { createDefaultParserRegistry, detectLanguage, walk, type AstNode } from '@webguard/analysis';
+import {
+  createDefaultParserRegistry,
+  detectLanguage,
+  walk,
+  type AstNode,
+} from '@webguard/analysis';
 import { redactSecretLiteralsInLine, redactSecretValue } from './diff-hunks.js';
 
 export interface ExtractedCodeBlock {
@@ -14,7 +19,11 @@ export interface ExtractedCodeBlock {
 
 const MAX_ENCLOSING_FN_LINES = 80;
 
-function splitLines(text: string): { lines: string[]; eol: '\r\n' | '\n'; trailingNewline: boolean } {
+function splitLines(text: string): {
+  lines: string[];
+  eol: '\r\n' | '\n';
+  trailingNewline: boolean;
+} {
   const eol: '\r\n' | '\n' = text.includes('\r\n') ? '\r\n' : '\n';
   const normalized = text.replace(/\r\n/g, '\n');
   const trailingNewline = normalized.endsWith('\n');
@@ -68,10 +77,13 @@ export function extractAffectedCodeBlock(
           // Include the statement/route registration line if the function is a callback argument
           // (e.g. `app.get('/search', (req, res) => { ... })`). Keep exact AST boundaries (pad = 0)
           // so neighboring functions' closing braces are never pulled into the block.
-          const parentCall =
-            bestFn.parent?.type === 'Call' ? bestFn.parent : undefined;
-          coreStart = parentCall ? Math.min(parentCall.loc.startLine, bestFn.loc.startLine) : bestFn.loc.startLine;
-          coreEnd = parentCall ? Math.max(parentCall.loc.endLine, bestFn.loc.endLine) : bestFn.loc.endLine;
+          const parentCall = bestFn.parent?.type === 'Call' ? bestFn.parent : undefined;
+          coreStart = parentCall
+            ? Math.min(parentCall.loc.startLine, bestFn.loc.startLine)
+            : bestFn.loc.startLine;
+          coreEnd = parentCall
+            ? Math.max(parentCall.loc.endLine, bestFn.loc.endLine)
+            : bestFn.loc.endLine;
           pad = 0;
         }
       }

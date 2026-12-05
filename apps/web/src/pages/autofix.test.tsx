@@ -75,7 +75,12 @@ describe('Auto-Fix UI: upload → progress polling → report & download', () =>
           requiredEnvVars: ['DB_PASSWORD'],
           installCommands: ['npm install'],
           addedDependencies: [
-            { name: 'helmet', version: '^8.0.0', manifest: 'package.json', installCommand: 'npm install' },
+            {
+              name: 'helmet',
+              version: '^8.0.0',
+              manifest: 'package.json',
+              installCommand: 'npm install',
+            },
           ],
           disclaimer:
             'This archive is NOT guaranteed to be "100% vulnerability free". Repaired files are verified clean ONLY according to WebGuard\'s static analysis rules and language syntax checks.',
@@ -187,7 +192,9 @@ describe('Auto-Fix UI: upload → progress polling → report & download', () =>
     expect(
       screen.getByRole('heading', { name: /2\. Fix Failed Verification \(1\)/i }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /3\. Needs Manual Fix \(1\)/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /3\. Needs Manual Fix \(1\)/i }),
+    ).toBeInTheDocument();
   });
 
   it('displays the llm_unavailable stepper state, ollama pull instruction, and "Not attempted: LLM unavailable" section', async () => {

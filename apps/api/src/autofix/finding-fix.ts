@@ -46,7 +46,11 @@ import {
   QwenHttpLlmClient,
   type AutoFixLlmClient,
 } from './qwen-client.js';
-import { computeFindingEnclosingSpan, verifyPatchScopeGuard, type LineSpan } from './scope-guard.js';
+import {
+  computeFindingEnclosingSpan,
+  verifyPatchScopeGuard,
+  type LineSpan,
+} from './scope-guard.js';
 import { scanFileWithWebGuard, verifyFileFindingsAfterPatch } from './single-file-scan.js';
 import { checkFileSyntax } from './syntax-check.js';
 
@@ -433,9 +437,9 @@ export async function getFindingFixStatus(
 
   const hasUndoBackup = Boolean(
     finding.status === 'fixed' &&
-      latest?.status === 'applied' &&
-      latest.backupKey &&
-      (await storage.exists(`${latest.backupKey}/target.bin`)),
+    latest?.status === 'applied' &&
+    latest.backupKey &&
+    (await storage.exists(`${latest.backupKey}/target.bin`)),
   );
 
   const liveFileLines = sourceAvailable
@@ -565,11 +569,7 @@ function buildCandidateFileText(
 ): string {
   const firstOrigLine = beforeFileContent.replace(/\r\n/g, '\n').split('\n')[0]?.trim() ?? '';
   const firstCandLine = candidateOutput.replace(/\r\n/g, '\n').split('\n')[0]?.trim() ?? '';
-  if (
-    windowBlock.startLine > 1 &&
-    firstOrigLine.length > 0 &&
-    firstCandLine === firstOrigLine
-  ) {
+  if (windowBlock.startLine > 1 && firstOrigLine.length > 0 && firstCandLine === firstOrigLine) {
     const eol = windowBlock.eol;
     const trailing = beforeFileContent.endsWith('\n');
     const norm = candidateOutput.replace(/\r\n/g, '\n').replace(/\n$/, '');
@@ -645,7 +645,8 @@ export async function processFindingFixSession(
     const liveMatch = preScan.findingsOnFile
       .filter((f) => f.detectorId === finding.detectorId)
       .sort(
-        (a, b) => Math.abs(a.lineStart - finding.lineStart) - Math.abs(b.lineStart - finding.lineStart),
+        (a, b) =>
+          Math.abs(a.lineStart - finding.lineStart) - Math.abs(b.lineStart - finding.lineStart),
       )[0];
 
     const liveFinding: NormalizedAutoFixFinding = liveMatch
@@ -1311,10 +1312,7 @@ export async function undoFindingFix(
       const manifestLiveKey = `${extractedPrefix}/${snapshot.manifestPath}`;
       const manifestBackupKey = `${session.backupKey}/manifest.bin`;
       if (await storage.exists(manifestBackupKey)) {
-        await storage.put(
-          manifestLiveKey,
-          await readFullStorageBuffer(storage, manifestBackupKey),
-        );
+        await storage.put(manifestLiveKey, await readFullStorageBuffer(storage, manifestBackupKey));
       } else if (!snapshot.manifestExisted) {
         await storage.delete(manifestLiveKey).catch(() => undefined);
       }

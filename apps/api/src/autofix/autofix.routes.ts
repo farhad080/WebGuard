@@ -62,8 +62,7 @@ autoFixRouter.post(
 autoFixRouter.get(
   '/',
   asyncHandler(async (req, res) => {
-    const rawProjectId =
-      typeof req.query.projectId === 'string' ? req.query.projectId.trim() : '';
+    const rawProjectId = typeof req.query.projectId === 'string' ? req.query.projectId.trim() : '';
     let projectFilter: string | undefined;
     if (rawProjectId) {
       const pid = parseId(rawProjectId);
@@ -117,10 +116,7 @@ autoFixRouter.get(
       res.status(404).json(notFound);
       return;
     }
-    if (
-      (job.status !== 'completed' && job.status !== 'llm_unavailable') ||
-      !job.reportMarkdown
-    ) {
+    if ((job.status !== 'completed' && job.status !== 'llm_unavailable') || !job.reportMarkdown) {
       res.status(409).json({ error: 'Auto-Fix report is not ready yet' });
       return;
     }

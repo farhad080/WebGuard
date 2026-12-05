@@ -132,7 +132,10 @@ async function streamFileInto(absPath: string, out: NodeJS.WritableStream): Prom
  * (> 16 MiB) and pre-compressed binaries stream directly to disk with constant memory overhead
  * so 512 MB archives never spike heap usage.
  */
-export async function archiveDirectoryToZip(sourceDir: string, outZipPath: string): Promise<number> {
+export async function archiveDirectoryToZip(
+  sourceDir: string,
+  outZipPath: string,
+): Promise<number> {
   const root = path.resolve(sourceDir);
   const relFiles = await collectRegularFiles(root);
   await mkdir(path.dirname(outZipPath), { recursive: true });

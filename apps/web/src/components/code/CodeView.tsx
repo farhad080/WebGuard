@@ -3,11 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { CopyButton } from '../CopyButton';
 import { Loading } from '../States';
 import { BinaryFile, FileUnavailable, TruncatedNotice } from './FileStatus';
-import {
-  describeHunkSummary,
-  SafeCodeLines,
-  type CodePanelMode,
-} from './SafeCodeLines';
+import { describeHunkSummary, SafeCodeLines, type CodePanelMode } from './SafeCodeLines';
 import { useScanFile } from './scan-file';
 
 export interface CodeViewFixProps {
@@ -153,10 +149,7 @@ export function CodeView({
           <div className="code-view-file mono">
             <span>{path}</span>
             {activeMode === 'fixed' && hasVerifiedFixResult && (
-              <span
-                className="badge badge-status status-completed"
-                data-testid="code-fixed-badge"
-              >
+              <span className="badge badge-status status-completed" data-testid="code-fixed-badge">
                 Fixed
               </span>
             )}
@@ -297,10 +290,7 @@ export function CodeView({
 
         {effectiveStatus === 'applied' && fix && (
           <div className="code-sticky-bar" data-testid="code-fix-applied-bar">
-            <span
-              className="badge badge-status status-completed"
-              data-testid="fixed-verified-chip"
-            >
+            <span className="badge badge-status status-completed" data-testid="fixed-verified-chip">
               ✓ Fixed and verified
             </span>
             {fixStatus?.canUndo && (

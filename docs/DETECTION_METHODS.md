@@ -35,21 +35,21 @@ WebGuard combines three overarching static-analysis styles, executed across five
 
 ## Summary Table {#summary-table}
 
-| Rule ID | Vulnerability Name | OWASP Category | CWE | Severity | Patterns | Implementation File |
-| --- | --- | --- | --- | --- | ---: | --- |
-| [`example-todo-comment`](#example-todo-comment) | Security TODO left in code | undefined | CWE-546 (Suspicious Comment) | `info` | 1 | `packages/analysis/src/detection/detectors/example-todo-comment.ts` |
-| [`A1-sql-injection`](#a1-sql-injection) | SQL injection | undefined | CWE-89 (Improper Neutralization of Special Elements used in an SQL Command) | `critical` (direct HTTP input to SQL sink) / `high` (indirect/other flows) | 3 | `packages/analysis/src/detection/detectors/a1-sql-injection.ts` |
-| [`A2-nosql-injection`](#a2-nosql-injection) | NoSQL injection | undefined | CWE-943 (Improper Neutralization of Special Elements in Data Query Logic) | `critical` / `high` | 3 | `packages/analysis/src/detection/detectors/a2-nosql-injection.ts` |
-| [`A3-ssti`](#a3-ssti) | Server-side template injection / code evaluation | undefined | CWE-94 (Improper Control of Generation of Code) | `critical` / `high` | 3 | `packages/analysis/src/detection/detectors/a3-ssti.ts` |
-| [`A4-xss`](#a4-xss) | Cross-site scripting (XSS) | undefined | CWE-79 (Improper Neutralization of Input During Web Page Generation) | `high` (DOM XSS, Reflected XSS, Stored XSS) | 5 | `packages/analysis/src/detection/detectors/a4-xss.ts` |
-| [`A5-hardcoded-secrets`](#a5-hardcoded-secrets) | Hard-coded secret | undefined | CWE-798 (Use of Hard-coded Credentials) | `critical` (in client-side/browser code) / `high` (server-side) | 5 | `packages/analysis/src/detection/detectors/a5-hardcoded-secrets.ts` |
-| [`A6-weak-crypto`](#a6-weak-crypto) | Weak cryptography | undefined | CWE-327 (Broken Crypto), CWE-916 (Insufficient Effort Password Hash), CWE-261 (Weak Encoding for Password) | `high` (password hashing / weak cipher) / `medium` (broken hash) / `low` | 3 | `packages/analysis/src/detection/detectors/a6-weak-crypto.ts` |
-| [`A8-broken-access-control`](#a8-access-control) | Broken access control / IDOR (candidate) | undefined | CWE-862 (Missing Authorization), CWE-639 (Authorization Bypass Through User-Controlled Key / IDOR) | `high` | 2 | `packages/analysis/src/detection/detectors/a8-access-control.ts` |
-| [`A9-mass-assignment`](#a9-mass-assignment) | Mass assignment / over-selection | undefined | CWE-915 (Improperly Controlled Modification of Dynamically-Determined Object Attributes), CWE-213 | `high` | 2 | `packages/analysis/src/detection/detectors/a9-mass-assignment.ts` |
-| [`A10-missing-csrf`](#a10-missing-csrf) | Missing CSRF protection | undefined | CWE-352 (Cross-Site Request Forgery) | `medium` | 1 | `packages/analysis/src/detection/detectors/a10-missing-csrf.ts` |
-| [`A7-sensitive-file-exposure`](#a7-sensitive-file-exposure) | Sensitive or backup file exposure | undefined | CWE-538 (Insertion of Sensitive Info into Externally-Accessible File), CWE-548 (Directory Listing), CWE-22 (Path Traversal), CWE-359 (Exposure of Private Personal Info) | `high` / `medium` | 2 | `packages/analysis/src/detection/detectors/a7-sensitive-file-exposure.ts` |
-| [`A11-vulnerable-deps`](#a11-vulnerable-deps) | Vulnerable or typosquatted dependency | undefined | CWE-1395 (Dependency on Vulnerable Third-Party Component), CWE-1104 (Unmaintained Third-Party Components), CWE-1357 (Reliance on Insufficiently Trustworthy Component) | `critical` / `high` / `medium` / `low` | 2 | `packages/analysis/src/detection/detectors/a11-vulnerable-deps.ts` |
-| [`A12-security-misconfig`](#a12-security-misconfig) | Security misconfiguration | undefined | CWE-16 (Configuration), CWE-209 (Error Message Info Exposure), CWE-693 (Protection Mechanism Failure), CWE-548 (Directory Listing), CWE-912 (Hidden Functionality), CWE-1059 (Insufficient Technical Documentation) | `high` / `medium` / `low` | 4 | `packages/analysis/src/detection/detectors/a12-security-misconfig.ts` |
+| Rule ID                                                     | Vulnerability Name                               | OWASP Category | CWE                                                                                                                                                                                                                 | Severity                                                                   | Patterns | Implementation File                                                       |
+| ----------------------------------------------------------- | ------------------------------------------------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | -------: | ------------------------------------------------------------------------- |
+| [`example-todo-comment`](#example-todo-comment)             | Security TODO left in code                       | undefined      | CWE-546 (Suspicious Comment)                                                                                                                                                                                        | `info`                                                                     |        1 | `packages/analysis/src/detection/detectors/example-todo-comment.ts`       |
+| [`A1-sql-injection`](#a1-sql-injection)                     | SQL injection                                    | undefined      | CWE-89 (Improper Neutralization of Special Elements used in an SQL Command)                                                                                                                                         | `critical` (direct HTTP input to SQL sink) / `high` (indirect/other flows) |        3 | `packages/analysis/src/detection/detectors/a1-sql-injection.ts`           |
+| [`A2-nosql-injection`](#a2-nosql-injection)                 | NoSQL injection                                  | undefined      | CWE-943 (Improper Neutralization of Special Elements in Data Query Logic)                                                                                                                                           | `critical` / `high`                                                        |        3 | `packages/analysis/src/detection/detectors/a2-nosql-injection.ts`         |
+| [`A3-ssti`](#a3-ssti)                                       | Server-side template injection / code evaluation | undefined      | CWE-94 (Improper Control of Generation of Code)                                                                                                                                                                     | `critical` / `high`                                                        |        3 | `packages/analysis/src/detection/detectors/a3-ssti.ts`                    |
+| [`A4-xss`](#a4-xss)                                         | Cross-site scripting (XSS)                       | undefined      | CWE-79 (Improper Neutralization of Input During Web Page Generation)                                                                                                                                                | `high` (DOM XSS, Reflected XSS, Stored XSS)                                |        5 | `packages/analysis/src/detection/detectors/a4-xss.ts`                     |
+| [`A5-hardcoded-secrets`](#a5-hardcoded-secrets)             | Hard-coded secret                                | undefined      | CWE-798 (Use of Hard-coded Credentials)                                                                                                                                                                             | `critical` (in client-side/browser code) / `high` (server-side)            |        5 | `packages/analysis/src/detection/detectors/a5-hardcoded-secrets.ts`       |
+| [`A6-weak-crypto`](#a6-weak-crypto)                         | Weak cryptography                                | undefined      | CWE-327 (Broken Crypto), CWE-916 (Insufficient Effort Password Hash), CWE-261 (Weak Encoding for Password)                                                                                                          | `high` (password hashing / weak cipher) / `medium` (broken hash) / `low`   |        3 | `packages/analysis/src/detection/detectors/a6-weak-crypto.ts`             |
+| [`A8-broken-access-control`](#a8-access-control)            | Broken access control / IDOR (candidate)         | undefined      | CWE-862 (Missing Authorization), CWE-639 (Authorization Bypass Through User-Controlled Key / IDOR)                                                                                                                  | `high`                                                                     |        2 | `packages/analysis/src/detection/detectors/a8-access-control.ts`          |
+| [`A9-mass-assignment`](#a9-mass-assignment)                 | Mass assignment / over-selection                 | undefined      | CWE-915 (Improperly Controlled Modification of Dynamically-Determined Object Attributes), CWE-213                                                                                                                   | `high`                                                                     |        2 | `packages/analysis/src/detection/detectors/a9-mass-assignment.ts`         |
+| [`A10-missing-csrf`](#a10-missing-csrf)                     | Missing CSRF protection                          | undefined      | CWE-352 (Cross-Site Request Forgery)                                                                                                                                                                                | `medium`                                                                   |        1 | `packages/analysis/src/detection/detectors/a10-missing-csrf.ts`           |
+| [`A7-sensitive-file-exposure`](#a7-sensitive-file-exposure) | Sensitive or backup file exposure                | undefined      | CWE-538 (Insertion of Sensitive Info into Externally-Accessible File), CWE-548 (Directory Listing), CWE-22 (Path Traversal), CWE-359 (Exposure of Private Personal Info)                                            | `high` / `medium`                                                          |        2 | `packages/analysis/src/detection/detectors/a7-sensitive-file-exposure.ts` |
+| [`A11-vulnerable-deps`](#a11-vulnerable-deps)               | Vulnerable or typosquatted dependency            | undefined      | CWE-1395 (Dependency on Vulnerable Third-Party Component), CWE-1104 (Unmaintained Third-Party Components), CWE-1357 (Reliance on Insufficiently Trustworthy Component)                                              | `critical` / `high` / `medium` / `low`                                     |        2 | `packages/analysis/src/detection/detectors/a11-vulnerable-deps.ts`        |
+| [`A12-security-misconfig`](#a12-security-misconfig)         | Security misconfiguration                        | undefined      | CWE-16 (Configuration), CWE-209 (Error Message Info Exposure), CWE-693 (Protection Mechanism Failure), CWE-548 (Directory Listing), CWE-912 (Hidden Functionality), CWE-1059 (Insufficient Technical Documentation) | `high` / `medium` / `low`                                                  |        4 | `packages/analysis/src/detection/detectors/a12-security-misconfig.ts`     |
 
 ## Shared Detection Foundations {#shared-foundations}
 
@@ -68,14 +68,14 @@ const USER_PROFILE =
 
 **Pattern Breakdown:**
 
-| Piece / Token | What It Matches |
-| --- | --- |
-| `(^\|\.)(req\|request\|ctx\.request)\.` | Matches request objects such as `req.`, `request.`, `ctx.request.`, or `this.req.`. |
-| `(body\|query\|params\|headers\|cookies)\b` | Matches the standard Express/Koa/Fastify user-controlled request bags. |
-| `(^\|\.)(req\|request)\.(get\|header\|param)$` | Matches helper accessors like `req.get(...)` or `req.header(...)`. |
-| `(^\|\.)ctx\.(query\|params\|request\.body)\b` | Matches Koa context input properties. |
-| `^cookies\.(get\|getAll)$` | Matches Next.js `cookies().get(...)` / `cookies().getAll()`. |
-| `USER_PROFILE` | Matches `user.*`, `currentUser.*`, `loggedInUser.*`, `authUser.*`, `profile.*`, `account.*`, `member.*`, `customer.*` profile fields for stored-XSS second-order sources. |
+| Piece / Token                                  | What It Matches                                                                                                                                                           |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `(^\|\.)(req\|request\|ctx\.request)\.`        | Matches request objects such as `req.`, `request.`, `ctx.request.`, or `this.req.`.                                                                                       |
+| `(body\|query\|params\|headers\|cookies)\b`    | Matches the standard Express/Koa/Fastify user-controlled request bags.                                                                                                    |
+| `(^\|\.)(req\|request)\.(get\|header\|param)$` | Matches helper accessors like `req.get(...)` or `req.header(...)`.                                                                                                        |
+| `(^\|\.)ctx\.(query\|params\|request\.body)\b` | Matches Koa context input properties.                                                                                                                                     |
+| `^cookies\.(get\|getAll)$`                     | Matches Next.js `cookies().get(...)` / `cookies().getAll()`.                                                                                                              |
+| `USER_PROFILE`                                 | Matches `user.*`, `currentUser.*`, `loggedInUser.*`, `authUser.*`, `profile.*`, `account.*`, `member.*`, `customer.*` profile fields for stored-XSS second-order sources. |
 
 **Why this pattern is used:** Before any dataflow detector runs, `tagFile()` walks every JS/TS AST and tags expressions matching `HTTP_INPUT` as `source:http-input` and `USER_PROFILE` as `source:user-profile`. Detectors query these tags instead of duplicating request-shape logic.
 
@@ -271,13 +271,13 @@ const CSRF_MW = /csrf|csurf|xsrf|lusca/i;
 **Detected (vulnerable) example:**
 
 ```javascript
-app.delete("/api/users/:id", deleteUser); // route table records hasAuth: false
+app.delete('/api/users/:id', deleteUser); // route table records hasAuth: false
 ```
 
 **Not flagged (safe) example:**
 
 ```javascript
-app.delete("/api/users/:id", requireAuth, deleteUser); // requireAuth matches AUTH_MW
+app.delete('/api/users/:id', requireAuth, deleteUser); // requireAuth matches AUTH_MW
 ```
 
 **Known limitations:** Recognizes middleware by identifier name/regex; an auth middleware with an unconventional name like `gatekeeper()` may not be recognized unless it sets `req.user` inline.
@@ -359,10 +359,10 @@ const TODO_SECURITY = /(?:\/\/|#|\/\*|^\s*\*|<!--|--)\s*TODO\b[\s:(\-[]*SECURITY
 
 **Pattern Breakdown:**
 
-| Piece / Token | What It Matches |
-| --- | --- |
-| `(?:\/\/\|#\|\/\*\|^\s*\*\|<!--\|--)` | Matches JS/TS (`//`, `/*`, `*`), Python/Shell (`#`), HTML (`<!--`), or SQL (`--`) comment prefixes. |
-| `\s*TODO\b[\s:(\-[]*SECURITY\b` | Requires the word `TODO` followed by optional punctuation and the word `SECURITY`, case-insensitively (`i`). |
+| Piece / Token                         | What It Matches                                                                                              |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `(?:\/\/\|#\|\/\*\|^\s*\*\|<!--\|--)` | Matches JS/TS (`//`, `/*`, `*`), Python/Shell (`#`), HTML (`<!--`), or SQL (`--`) comment prefixes.          |
+| `\s*TODO\b[\s:(\-[]*SECURITY\b`       | Requires the word `TODO` followed by optional punctuation and the word `SECURITY`, case-insensitively (`i`). |
 
 **Why this pattern is used:** Avoids noisy matches on ordinary feature `TODO` comments by requiring both `TODO` and `SECURITY` inside a comment prefix.
 
@@ -458,7 +458,7 @@ appDb.all("SELECT * FROM users WHERE name = '" + req.query.name + "'");
 **Not flagged (safe) example:**
 
 ```javascript
-appDb.all("SELECT * FROM users WHERE name = ?", [req.query.name]);
+appDb.all('SELECT * FROM users WHERE name = ?', [req.query.name]);
 ```
 
 **Known limitations:** If a database handle has an unrelated variable name (e.g. `store.get(req.query.key)`), `DB_RECEIVER` prevents false positives on Map/cache `.get()`.
@@ -560,7 +560,7 @@ const CATEGORY = 'A05:2025-Injection' as const;
 **Detected (vulnerable) example:**
 
 ```javascript
-db.collection("users").find(req.query);
+db.collection('users').find(req.query);
 ```
 
 **Not flagged (safe) example:**
@@ -641,7 +641,7 @@ const EVAL_SINKS = [
 **Detected (vulnerable) example:**
 
 ```javascript
-const fn = new Function("return " + req.body.expr);
+const fn = new Function('return ' + req.body.expr);
 ```
 
 **Not flagged (safe) example:**
@@ -689,7 +689,7 @@ const TEMPLATE_SINKS = [
 ]; // prettier-ignore
 ```
 
-**Why this pattern is used:** Identifies template engines (`ejs.render`, `ejs.compile`, `pug.render`, `pug.compile`, `handlebars.compile`, `Handlebars.compile`, `nunjucks.renderString`, `mustache.render`, `lodash.template`, `_.template`, `dot.template`, `eta.renderString`) where passing user input as the *template source* allows arbitrary code execution.
+**Why this pattern is used:** Identifies template engines (`ejs.render`, `ejs.compile`, `pug.render`, `pug.compile`, `handlebars.compile`, `Handlebars.compile`, `nunjucks.renderString`, `mustache.render`, `lodash.template`, `_.template`, `dot.template`, `eta.renderString`) where passing user input as the _template source_ allows arbitrary code execution.
 
 **Detected (vulnerable) example:**
 
@@ -700,7 +700,7 @@ const html = ejs.render(`<h1>Hello ${req.query.name}</h1>`);
 **Not flagged (safe) example:**
 
 ```javascript
-const html = ejs.render("<h1>Hello <%= name %></h1>", { name: req.query.name });
+const html = ejs.render('<h1>Hello <%= name %></h1>', { name: req.query.name });
 ```
 
 **Known limitations:** JS/TS AST only; Python Jinja2/PHP Twig/Ruby ERB are not scanned by this detector.
@@ -967,7 +967,7 @@ const KNOWN_FORMATS: KnownFormat[] = [
 **Detected (vulnerable) example:**
 
 ```javascript
-const awsKey = "AKIA…[redacted, 20 chars]"; // matches AKIA[0-9A-Z]{16}
+const awsKey = 'AKIA…[redacted, 20 chars]'; // matches AKIA[0-9A-Z]{16}
 ```
 
 **Not flagged (safe) example:**
@@ -993,13 +993,13 @@ const PUBLIC_NAME = /^(public|pub)|publishable|client[_-]?id$/i;
 **Detected (vulnerable) example:**
 
 ```typescript
-const jwtSecret = "su…[redacted, 24 chars]";
+const jwtSecret = 'su…[redacted, 24 chars]';
 ```
 
 **Not flagged (safe) example:**
 
 ```typescript
-const clientId = "my-oauth-app-id"; // excluded by PUBLIC_NAME
+const clientId = 'my-oauth-app-id'; // excluded by PUBLIC_NAME
 ```
 
 **Known limitations:** Requires the value to be a string literal that passes `isPlaceholder()` and `looksNonSecret()` filters.
@@ -1035,14 +1035,14 @@ export function isPlaceholder(value: string): boolean {
 **Detected (vulnerable) example:**
 
 ```javascript
-const dbPassword = "Pr…[redacted, 16 chars]";
+const dbPassword = 'Pr…[redacted, 16 chars]';
 ```
 
 **Not flagged (safe) example:**
 
 ```javascript
-const dbPassword = "your-password-here";
-const passwordLabel = "Enter password";
+const dbPassword = 'your-password-here';
+const passwordLabel = 'Enter password';
 ```
 
 **Known limitations:** A real secret accidentally containing substrings like `example` or `test` could be skipped by `isPlaceholder`.
@@ -1088,13 +1088,13 @@ function lastSegment(name: string | undefined): string {
 **Detected (vulnerable) example:**
 
 ```javascript
-const apiKey = "9f…[redacted, 32 chars]"; // high entropy
+const apiKey = '9f…[redacted, 32 chars]'; // high entropy
 ```
 
 **Not flagged (safe) example:**
 
 ```javascript
-const apiKey = "aaaaaaaaaaaaaaaaaaaaaaaa"; // low entropy
+const apiKey = 'aaaaaaaaaaaaaaaaaaaaaaaa'; // low entropy
 ```
 
 **Known limitations:** Base64-encoded non-secret data can have high entropy if assigned to a secret-sounding variable.
@@ -1192,7 +1192,7 @@ const CHECKSUM_CONTEXT =
 **Detected (vulnerable) example:**
 
 ```javascript
-crypto.createHash("md5").update(password).digest("hex");
+crypto.createHash('md5').update(password).digest('hex');
 ```
 
 **Not flagged (safe) example:**
@@ -1217,7 +1217,7 @@ const SHORT_PASSWORDISH = /(^|[._])(pw|pin|otp)$/i;
 **Detected (vulnerable) example:**
 
 ```javascript
-const hash = crypto.createHash("sha256").update(userPassword).digest("hex");
+const hash = crypto.createHash('sha256').update(userPassword).digest('hex');
 ```
 
 **Not flagged (safe) example:**
@@ -1246,14 +1246,14 @@ const ENCRYPTION_CONTEXT = /(en|de)crypt|cipher|obfusc|coupon/i;
 **Detected (vulnerable) example:**
 
 ```javascript
-const encryptedPassword = Buffer.from(password).toString("base64");
+const encryptedPassword = Buffer.from(password).toString('base64');
 ```
 
 **Not flagged (safe) example:**
 
 ```javascript
 const iv = crypto.randomBytes(16);
-crypto.createCipheriv("aes-256-gcm", keyFromEnv, iv);
+crypto.createCipheriv('aes-256-gcm', keyFromEnv, iv);
 ```
 
 **Known limitations:** Only triggers when `ENCRYPTION_CONTEXT` or `PASSWORDISH` signals are present.
@@ -1309,13 +1309,15 @@ const WRITES = new Set([
 **Detected (vulnerable) example:**
 
 ```javascript
-app.get("/api/orders/:id", requireAuth, (req, res) => Order.findById(req.params.id));
+app.get('/api/orders/:id', requireAuth, (req, res) => Order.findById(req.params.id));
 ```
 
 **Not flagged (safe) example:**
 
 ```javascript
-app.get("/api/orders/:id", requireAuth, (req, res) => Order.findOne({ _id: req.params.id, userId: req.user.id }));
+app.get('/api/orders/:id', requireAuth, (req, res) =>
+  Order.findOne({ _id: req.params.id, userId: req.user.id }),
+);
 ```
 
 **Known limitations:** JS/TS Express & NestJS routes only.
@@ -1343,13 +1345,13 @@ const SENSITIVE_PATH =
 **Detected (vulnerable) example:**
 
 ```javascript
-app.delete("/api/users/:id", deleteUser); // missing auth & ownership check
+app.delete('/api/users/:id', deleteUser); // missing auth & ownership check
 ```
 
 **Not flagged (safe) example:**
 
 ```javascript
-app.delete("/api/users/:id", requireAuth, requireRole("admin"), deleteUser);
+app.delete('/api/users/:id', requireAuth, requireRole('admin'), deleteUser);
 ```
 
 **Known limitations:** Cannot verify ownership checks hidden inside database row-level security (RLS) policies or separate service layers.
@@ -1499,14 +1501,14 @@ const COOKIE_TOKEN_IN_HANDLER = /req\.(cookies|signedCookies)\.(\w+)/;
 **Detected (vulnerable) example:**
 
 ```javascript
-app.use(session({ secret: process.env.S, cookie: { sameSite: "none" } }));
-app.post("/transfer", transferHandler);
+app.use(session({ secret: process.env.S, cookie: { sameSite: 'none' } }));
+app.post('/transfer', transferHandler);
 ```
 
 **Not flagged (safe) example:**
 
 ```javascript
-app.use(session({ secret: process.env.S, cookie: { sameSite: "lax", httpOnly: true } }));
+app.use(session({ secret: process.env.S, cookie: { sameSite: 'lax', httpOnly: true } }));
 app.use(doubleCsrfProtection);
 ```
 
@@ -1632,7 +1634,7 @@ const SUFFIX_FILTER =
 **Detected (vulnerable) example:**
 
 ```javascript
-if (req.query.file.endsWith(".pdf")) res.sendFile(req.query.file);
+if (req.query.file.endsWith('.pdf')) res.sendFile(req.query.file);
 ```
 
 **Not flagged (safe) example:**
@@ -1756,10 +1758,10 @@ Security Misconfiguration covers verbose error/stack-trace leakage (`err.stack` 
 **Source:** [`packages/analysis/src/detection/detectors/a12-security-misconfig.ts`](../packages/analysis/src/detection/detectors/a12-security-misconfig.ts#L157-L160) (lines 157–160)
 
 ```typescript
-          const leaksStack = new RegExp(`\\b${err}\\.stack\\b`).test(args);
-          const leaksRaw = new RegExp(`(^|[^.\\w])${err}($|[^.\\w])`).test(args);
-          if (!leaksStack && !leaksRaw) continue;
-          if (envGated(file, call)) continue;
+const leaksStack = new RegExp(`\\b${err}\\.stack\\b`).test(args);
+const leaksRaw = new RegExp(`(^|[^.\\w])${err}($|[^.\\w])`).test(args);
+if (!leaksStack && !leaksRaw) continue;
+if (envGated(file, call)) continue;
 ```
 
 **Dynamic Pattern Assembly:** Constructs dynamic `new RegExp` patterns from the error handler’s `(err, req, res, next)` parameter names (`\b${err}\.stack\b`, `(^|[^.\w])${err}($|[^.\w])`, `^${res}\b`).
@@ -1776,8 +1778,8 @@ app.use((err, req, res, next) => res.status(500).json({ error: err.stack }));
 
 ```javascript
 app.use((err, req, res, next) => {
-  if (process.env.NODE_ENV !== "production") return res.status(500).json({ error: err.stack });
-  res.status(500).json({ error: "Internal server error" });
+  if (process.env.NODE_ENV !== 'production') return res.status(500).json({ error: err.stack });
+  res.status(500).json({ error: 'Internal server error' });
 });
 ```
 
@@ -1823,7 +1825,7 @@ app.use((err, req, res, next) => {
 
 ```javascript
 const app = express();
-app.get("/api/health", ok); // no helmet() or security headers
+app.get('/api/health', ok); // no helmet() or security headers
 ```
 
 **Not flagged (safe) example:**
@@ -1861,7 +1863,7 @@ app.use(helmet());
 **Detected (vulnerable) example:**
 
 ```javascript
-app.use("/uploads", serveIndex("public/uploads"));
+app.use('/uploads', serveIndex('public/uploads'));
 ```
 
 **Known limitations:** JS/TS AST only.
@@ -1881,7 +1883,7 @@ const XML_PARSING = /parseXml|parseXmlString|xml2js|libxmljs|DOMParser|fast-xml-
 **Detected (vulnerable) example:**
 
 ```javascript
-app.post("/api/legacy/upload", (req, res) => libxmljs.parseXml(req.body, { noent: true }));
+app.post('/api/legacy/upload', (req, res) => libxmljs.parseXml(req.body, { noent: true }));
 ```
 
 **Known limitations:** Routes with `security.txt` served by an external CDN/proxy still trigger the low-severity hygiene reminder.
@@ -1906,15 +1908,15 @@ Cannot inspect cloud console IAM policies, live TLS certificates, or reverse-pro
 
 ## Glossary of Regex and AST Terms {#glossary}
 
-| Term | Plain-English Meaning |
-| --- | --- |
-| **AST (Abstract Syntax Tree)** | A tree representation of source code structure (functions, calls, assignments, literals) produced by `@babel/parser`. Unlike regex, AST matching ignores comments and whitespace and understands nesting. |
-| **Taint Analysis (`traceTaint`)** | Tracking whether data from an untrusted **source** (like `req.query.id`) flows through variables or string concatenations into a dangerous **sink** (like `db.query(...)`) without passing through a **sanitizer**. |
-| **Source vs. Sink vs. Sanitizer** | A **source** is where attacker-controlled input enters (`req.body`, `location.search`); a **sink** is a sensitive API (`db.query`, `innerHTML`, `eval`); a **sanitizer** makes the data safe (`parseInt`, `DOMPurify.sanitize`, `sqlstring.escape`). |
-| **Intra-procedural vs. Inter-procedural** | Intra-procedural analysis traces data within a single function body. Inter-procedural analysis follows values across calls into other functions or files. |
-| **Regex Anchor (`^`, `$`, `\b`)** | `^` matches the start of a string/line, `$` matches the end, and `\b` matches a word boundary (preventing `md5` from matching `amd50`). |
-| **Non-Capturing Group `(?:...)`** | Groups alternatives like `(?:req|request)` for matching without allocating a capture group. |
-| **Lookahead `(?=...)` / Negative Lookahead `(?!...)`** | Checks what follows the current position without consuming characters. |
-| **Character Class `[...]` & Negated `[^...]`** | Matches any one character inside the brackets (or any character *not* in them when prefixed with `^`, e.g. `[^;\n]*` matches until `;` or newline). |
-| **Shannon Entropy** | A measure of character unpredictability (bits per character). Random API keys have higher entropy (~4.0+ bits/char) than English words (~2.5 bits/char). |
-| **Noisy-OR Confidence Combination** | Formula `1 - Π(1 - c_i)` used during deduplication so multiple independent signals pointing to the same bug raise overall confidence toward 1.0 without exceeding it. |
+| Term                                                   | Plain-English Meaning                                                                                                                                                                                                                                |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **AST (Abstract Syntax Tree)**                         | A tree representation of source code structure (functions, calls, assignments, literals) produced by `@babel/parser`. Unlike regex, AST matching ignores comments and whitespace and understands nesting.                                            |
+| **Taint Analysis (`traceTaint`)**                      | Tracking whether data from an untrusted **source** (like `req.query.id`) flows through variables or string concatenations into a dangerous **sink** (like `db.query(...)`) without passing through a **sanitizer**.                                  |
+| **Source vs. Sink vs. Sanitizer**                      | A **source** is where attacker-controlled input enters (`req.body`, `location.search`); a **sink** is a sensitive API (`db.query`, `innerHTML`, `eval`); a **sanitizer** makes the data safe (`parseInt`, `DOMPurify.sanitize`, `sqlstring.escape`). |
+| **Intra-procedural vs. Inter-procedural**              | Intra-procedural analysis traces data within a single function body. Inter-procedural analysis follows values across calls into other functions or files.                                                                                            |
+| **Regex Anchor (`^`, `$`, `\b`)**                      | `^` matches the start of a string/line, `$` matches the end, and `\b` matches a word boundary (preventing `md5` from matching `amd50`).                                                                                                              |
+| **Non-Capturing Group `(?:...)`**                      | Groups alternatives like `(?:req                                                                                                                                                                                                                     | request)` for matching without allocating a capture group. |
+| **Lookahead `(?=...)` / Negative Lookahead `(?!...)`** | Checks what follows the current position without consuming characters.                                                                                                                                                                               |
+| **Character Class `[...]` & Negated `[^...]`**         | Matches any one character inside the brackets (or any character _not_ in them when prefixed with `^`, e.g. `[^;\n]*` matches until `;` or newline).                                                                                                  |
+| **Shannon Entropy**                                    | A measure of character unpredictability (bits per character). Random API keys have higher entropy (~4.0+ bits/char) than English words (~2.5 bits/char).                                                                                             |
+| **Noisy-OR Confidence Combination**                    | Formula `1 - Π(1 - c_i)` used during deduplication so multiple independent signals pointing to the same bug raise overall confidence toward 1.0 without exceeding it.                                                                                |

@@ -124,19 +124,31 @@ export function buildReportMarkdown(): {
   const md: string[] = [];
   md.push('# WebGuard Security Scanner — Detection Methods Reference');
   md.push('');
-  md.push(`**Generated:** ${today} | **Scanner Package:** \`@webguard/analysis\` | **Registered Detectors:** ${registered.length} | **Documented Pattern Rules:** ${totalPatterns} (${SHARED_FOUNDATIONS.length} shared + ${totalDetectorPatterns} detector-specific)`);
+  md.push(
+    `**Generated:** ${today} | **Scanner Package:** \`@webguard/analysis\` | **Registered Detectors:** ${registered.length} | **Documented Pattern Rules:** ${totalPatterns} (${SHARED_FOUNDATIONS.length} shared + ${totalDetectorPatterns} detector-specific)`,
+  );
   md.push('');
-  md.push('> This report documents the exact detection rules, regular expressions, AST visitors, taint flows, and configuration checks implemented in `@webguard/analysis`. It describes what WebGuard currently checks and its known static-analysis boundaries—no static scanner finds all vulnerabilities.');
+  md.push(
+    '> This report documents the exact detection rules, regular expressions, AST visitors, taint flows, and configuration checks implemented in `@webguard/analysis`. It describes what WebGuard currently checks and its known static-analysis boundaries—no static scanner finds all vulnerabilities.',
+  );
   md.push('');
 
   // Intro: 3 detection styles + 5 engine stages
   md.push('## Detection Styles Used by WebGuard {#detection-styles}');
   md.push('');
-  md.push('WebGuard combines three overarching static-analysis styles, executed across five internal `DetectionEngine` stages (`pattern` → `ast` → `dataflow` → `dependency` → `config`):');
+  md.push(
+    'WebGuard combines three overarching static-analysis styles, executed across five internal `DetectionEngine` stages (`pattern` → `ast` → `dataflow` → `dependency` → `config`):',
+  );
   md.push('');
-  md.push('1. **Pattern / Regex Matching (`pattern`)** — Line and source-text regular expressions, high-entropy string scoring, and vendor token prefixes (e.g. hardcoded secrets, `TODO`/`FIXME` comments, and multi-language fallback rules for Python, PHP, Java, Ruby, Go, C#, and HTML templates).');
-  md.push('2. **AST / Structural & Taint Dataflow Checks (`ast`, `dataflow`)** — JavaScript/TypeScript files are parsed with `@babel/parser` into a normalized AST, tagged with source and sink markers (`tagFile()`), and traced intra-procedurally with `traceTaint()` so user input flowing into SQL, NoSQL, SSTI/eval, XSS, or ORM sinks is flagged while sanitized or parameterized flows are ignored.');
-  md.push('3. **Dependency, Route-Model & Configuration Checks (`dependency`, `config`)** — Manifest/lockfile parsing against an offline advisory & EOL snapshot (`ADVISORY_SNAPSHOT`, `EOL_RULES`), Express/NestJS route & middleware table analysis (`buildRouteTable()`), and infrastructure/sensitive-file checks (`.env`, `.gitignore`, Dockerfile, Docker Compose, Terraform).');
+  md.push(
+    '1. **Pattern / Regex Matching (`pattern`)** — Line and source-text regular expressions, high-entropy string scoring, and vendor token prefixes (e.g. hardcoded secrets, `TODO`/`FIXME` comments, and multi-language fallback rules for Python, PHP, Java, Ruby, Go, C#, and HTML templates).',
+  );
+  md.push(
+    '2. **AST / Structural & Taint Dataflow Checks (`ast`, `dataflow`)** — JavaScript/TypeScript files are parsed with `@babel/parser` into a normalized AST, tagged with source and sink markers (`tagFile()`), and traced intra-procedurally with `traceTaint()` so user input flowing into SQL, NoSQL, SSTI/eval, XSS, or ORM sinks is flagged while sanitized or parameterized flows are ignored.',
+  );
+  md.push(
+    '3. **Dependency, Route-Model & Configuration Checks (`dependency`, `config`)** — Manifest/lockfile parsing against an offline advisory & EOL snapshot (`ADVISORY_SNAPSHOT`, `EOL_RULES`), Express/NestJS route & middleware table analysis (`buildRouteTable()`), and infrastructure/sensitive-file checks (`.env`, `.gitignore`, Dockerfile, Docker Compose, Terraform).',
+  );
   md.push('');
 
   // Table of Contents
@@ -156,7 +168,9 @@ export function buildReportMarkdown(): {
   // Summary Table
   md.push('## Summary Table {#summary-table}');
   md.push('');
-  md.push('| Rule ID | Vulnerability Name | OWASP Category | CWE | Severity | Patterns | Implementation File |');
+  md.push(
+    '| Rule ID | Vulnerability Name | OWASP Category | CWE | Severity | Patterns | Implementation File |',
+  );
   md.push('| --- | --- | --- | --- | --- | ---: | --- |');
   for (const det of registered) {
     const sec = catalogById.get(det.id)!;
@@ -169,7 +183,9 @@ export function buildReportMarkdown(): {
   // Shared Foundations
   md.push('## Shared Detection Foundations {#shared-foundations}');
   md.push('');
-  md.push('These shared AST, taint, route-table, and profiler rules run before or alongside individual detectors and supply the tags and models that detectors query.');
+  md.push(
+    'These shared AST, taint, route-table, and profiler rules run before or alongside individual detectors and supply the tags and models that detectors query.',
+  );
   md.push('');
   for (const p of SHARED_FOUNDATIONS) {
     md.push(...renderPatternMd(p, resolved));
@@ -215,11 +231,29 @@ export function buildReportMarkdown(): {
   md.push('');
   md.push('## How Detection Works End to End {#end-to-end}');
   md.push('');
-  md.push('1. **File Discovery & Project Profiling (`ProfilerService`)** — Walks the extracted project directory while skipping `' + DEFAULT_IGNORED_DIRS.length + '` ignored directories (e.g. `node_modules`, `.git`, `dist`, `vendor`, `__pycache__`) and `' + BINARY_EXTENSIONS.size + '` binary extensions, detects languages (`javascript`, `typescript`, `python`, `php`, `java`, `ruby`, `go`, `csharp`, etc.), identifies manifests/lockfiles, and tags sensitive paths (`env`, `key-material`, `static-served`, `dockerfile`, `compose`, `terraform`).');
-  md.push('2. **Parsing & AST Tagging (`BabelJsTsAdapter` + `tagFile`)** — JS/JSX/TS/TSX files are parsed with `@babel/parser` (`errorRecovery: true`) into a normalized AST (`AstNode`) using an explicit iterative stack. `tagFile()` annotates nodes with `source:http-input`, `source:client-url`, `source:user-profile`, `sink:dom-html`, `sink:code-exec`, and `sink:command-exec`.');
-  md.push('3. **Rule Execution (`DetectionEngine`)** — Runs enabled detectors in fixed stage order (`pattern` → `ast` → `dataflow` → `dependency` → `config`) inside a `DetectionContext` that caps file reads (`5 MB`) and resolves project-relative snippets safely.');
-  md.push('4. **Finding Normalization & Deduplication (`dedupeFindings`)** — Applies a 2-pass deduplication pipeline: Pass 1 merges findings with the same `(ruleId, filePath, lineStart)` and Pass 2 merges adjacent/overlapping findings of the same CWE/category on the same file, combining confidence via noisy-OR (`1 - Π(1 - c_i)`).');
-  md.push('5. **UI Explanation Enrichment (`RemediationService`) & Informational Notes** — Each finding is enriched deterministically with a `templateId`, `why`, `impact`, numbered `steps`, `secureExample` (contextualized to the finding’s own AST code where possible, or optionally drafted by the configured LLM provider when enabled), and OWASP references. Additionally, `' + INFORMATIONAL_NOTES.length + '` `INFORMATIONAL_NOTES` entries capture non-vulnerability codebase observations, and `' + ADVISORY_SNAPSHOT.length + '` offline `ADVISORY_SNAPSHOT` entries (including CVEs and EOL packages) power dependency checks.');
+  md.push(
+    '1. **File Discovery & Project Profiling (`ProfilerService`)** — Walks the extracted project directory while skipping `' +
+      DEFAULT_IGNORED_DIRS.length +
+      '` ignored directories (e.g. `node_modules`, `.git`, `dist`, `vendor`, `__pycache__`) and `' +
+      BINARY_EXTENSIONS.size +
+      '` binary extensions, detects languages (`javascript`, `typescript`, `python`, `php`, `java`, `ruby`, `go`, `csharp`, etc.), identifies manifests/lockfiles, and tags sensitive paths (`env`, `key-material`, `static-served`, `dockerfile`, `compose`, `terraform`).',
+  );
+  md.push(
+    '2. **Parsing & AST Tagging (`BabelJsTsAdapter` + `tagFile`)** — JS/JSX/TS/TSX files are parsed with `@babel/parser` (`errorRecovery: true`) into a normalized AST (`AstNode`) using an explicit iterative stack. `tagFile()` annotates nodes with `source:http-input`, `source:client-url`, `source:user-profile`, `sink:dom-html`, `sink:code-exec`, and `sink:command-exec`.',
+  );
+  md.push(
+    '3. **Rule Execution (`DetectionEngine`)** — Runs enabled detectors in fixed stage order (`pattern` → `ast` → `dataflow` → `dependency` → `config`) inside a `DetectionContext` that caps file reads (`5 MB`) and resolves project-relative snippets safely.',
+  );
+  md.push(
+    '4. **Finding Normalization & Deduplication (`dedupeFindings`)** — Applies a 2-pass deduplication pipeline: Pass 1 merges findings with the same `(ruleId, filePath, lineStart)` and Pass 2 merges adjacent/overlapping findings of the same CWE/category on the same file, combining confidence via noisy-OR (`1 - Π(1 - c_i)`).',
+  );
+  md.push(
+    '5. **UI Explanation Enrichment (`RemediationService`) & Informational Notes** — Each finding is enriched deterministically with a `templateId`, `why`, `impact`, numbered `steps`, `secureExample` (contextualized to the finding’s own AST code where possible, or optionally drafted by the configured LLM provider when enabled), and OWASP references. Additionally, `' +
+      INFORMATIONAL_NOTES.length +
+      '` `INFORMATIONAL_NOTES` entries capture non-vulnerability codebase observations, and `' +
+      ADVISORY_SNAPSHOT.length +
+      '` offline `ADVISORY_SNAPSHOT` entries (including CVEs and EOL packages) power dependency checks.',
+  );
   md.push('');
 
   // Section 5: Glossary
@@ -239,7 +273,11 @@ export function buildReportMarkdown(): {
   };
 }
 
-export function buildReportHtml(markdown: string, detectorCount: number, patternCount: number): string {
+export function buildReportHtml(
+  markdown: string,
+  detectorCount: number,
+  patternCount: number,
+): string {
   const bodyHtml = markdownToHtmlBody(markdown);
   const today = new Date().toISOString().slice(0, 10);
 
@@ -398,7 +436,8 @@ export function generateReports(): {
 }
 
 // Run when executed directly as a script
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename);
+const isMain =
+  process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename);
 if (isMain) {
   const res = generateReports();
   console.log(

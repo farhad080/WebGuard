@@ -1,10 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import {
-  createDefaultDetectorRegistry,
-  DEFAULT_TAG_RULES,
-} from '@webguard/analysis';
+import { createDefaultDetectorRegistry, DEFAULT_TAG_RULES } from '@webguard/analysis';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '..');
 const MD_PATH = path.join(REPO_ROOT, 'docs', 'DETECTION_METHODS.md');
@@ -26,8 +23,12 @@ describe('Detection methods documentation completeness', () => {
 
   it('documents every registered detector in both Markdown and HTML', () => {
     for (const detector of registered) {
-      expect(md, `Missing detector heading for ${detector.id} in MD`).toContain(`## ${detector.id} —`);
-      expect(md, `Missing summary table row for ${detector.id} in MD`).toContain(`[\`${detector.id}\`]`);
+      expect(md, `Missing detector heading for ${detector.id} in MD`).toContain(
+        `## ${detector.id} —`,
+      );
+      expect(md, `Missing summary table row for ${detector.id} in MD`).toContain(
+        `[\`${detector.id}\`]`,
+      );
       expect(html, `Missing detector ${detector.id} in HTML`).toContain(detector.id);
     }
   });

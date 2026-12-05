@@ -117,9 +117,7 @@ export function extractRawCodeFromModelOutput(raw: string): string {
   if (fenced) {
     return fenced[1]!.replace(/\r\n/g, '\n').replace(/\n$/, '');
   }
-  return raw
-    .replace(/<think>[\s\S]*?<\/think>/gi, '')
-    .replace(/^\r?\n+|\r?\n+$/g, '');
+  return raw.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/^\r?\n+|\r?\n+$/g, '');
 }
 
 function isOllamaEndpoint(endpointUrl: string, model: string): boolean {
@@ -284,9 +282,8 @@ export class QwenHttpLlmClient implements AutoFixLlmClient {
           const body = (await res.json()) as ModelsListResponse;
           const ids = [
             ...(body.data?.map((d) => d.id).filter((x): x is string => Boolean(x)) ?? []),
-            ...(body.models
-              ?.map((m) => m.name ?? m.model)
-              .filter((x): x is string => Boolean(x)) ?? []),
+            ...(body.models?.map((m) => m.name ?? m.model).filter((x): x is string => Boolean(x)) ??
+              []),
           ];
           if (ids.length > 0 && !matchesModelId(this.model, ids)) {
             return unavailable(
@@ -300,7 +297,9 @@ export class QwenHttpLlmClient implements AutoFixLlmClient {
           const errText = await res.text().catch(() => '');
           const detail = extractErrorDetailFromJsonText(errText);
           if (res.status === 401 || res.status === 403) {
-            return unavailable(`HTTP ${res.status} authentication failed${detail ? `: ${detail}` : ''}`);
+            return unavailable(
+              `HTTP ${res.status} authentication failed${detail ? `: ${detail}` : ''}`,
+            );
           }
           if (res.status === 404 && /model.*not found/i.test(detail)) {
             return unavailable(`HTTP 404: ${detail}`);
@@ -387,10 +386,7 @@ export class QwenHttpLlmClient implements AutoFixLlmClient {
 
     const payload = (await res.json()) as OpenAiChatResponse;
     const rawContent =
-      payload.choices?.[0]?.message?.content ??
-      payload.message?.content ??
-      payload.response ??
-      '';
+      payload.choices?.[0]?.message?.content ?? payload.message?.content ?? payload.response ?? '';
     const code = extractRawCodeFromModelOutput(rawContent);
     if (!code.trim()) {
       throw new LlmRequestError('LLM returned an empty code response', {

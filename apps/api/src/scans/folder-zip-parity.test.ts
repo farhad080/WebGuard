@@ -27,7 +27,9 @@ let scratchDir: string;
 beforeEach(async () => {
   await resetDatabase();
   await getScanQueue().obliterate({ force: true });
-  await getStorage().deletePrefix('scans').catch(() => undefined);
+  await getStorage()
+    .deletePrefix('scans')
+    .catch(() => undefined);
   auth = (await createUserWithToken('alice@example.com')).auth;
   const projRes = await request(app)
     .post('/api/projects')

@@ -91,7 +91,11 @@ export function tokenizeCodeLine(line: string, language: string): CodeToken[] {
     }
 
     let kind: TokenKind = 'plain';
-    if (raw.startsWith('//') || raw.startsWith('/*') || (raw.startsWith('#') && language !== 'html')) {
+    if (
+      raw.startsWith('//') ||
+      raw.startsWith('/*') ||
+      (raw.startsWith('#') && language !== 'html')
+    ) {
       kind = 'comment';
     } else if (raw.startsWith('"') || raw.startsWith("'") || raw.startsWith('`')) {
       kind = 'string';
