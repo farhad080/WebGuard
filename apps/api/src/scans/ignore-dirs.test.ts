@@ -141,13 +141,6 @@ describe('scan of a project with a huge node_modules (caps lowered via env)', ()
     expect(findings.every((f) => !f.filePath.includes('node_modules'))).toBe(true);
 
     // Reports carry it too ("ignored N dependency/build files").
-    const report = await request(app)
-      .get(`/api/scans/${scanId}/report.json`)
-      .set('Authorization', alice);
-    expect(report.body.profile).toMatchObject({
-      skippedFileCount: 3001,
-      skippedDirs: ['node_modules'],
-    });
     const html = await request(app)
       .get(`/api/scans/${scanId}/report.html`)
       .set('Authorization', alice);

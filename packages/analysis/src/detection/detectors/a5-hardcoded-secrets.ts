@@ -46,13 +46,13 @@ export interface SecretsDetectorOptions {
 
 const CATEGORY = 'A04:2025-Cryptographic Failures' as const;
 
-interface KnownFormat {
+export interface KnownFormat {
   label: string;
   re: RegExp;
   confidence: number;
 }
 
-const KNOWN_FORMATS: KnownFormat[] = [
+export const KNOWN_FORMATS: KnownFormat[] = [
   { label: 'AWS access key ID', re: /\b((?:AKIA|ASIA|ABIA|ACCA)[0-9A-Z]{16})\b/g, confidence: 0.9 },
   {
     label: 'AWS secret access key',
@@ -92,9 +92,9 @@ const KNOWN_FORMATS: KnownFormat[] = [
 ];
 
 /** Names whose value is a credential (matched against the last segment of the name). */
-const SECRET_NAME =
+export const SECRET_NAME =
   /(pass(word|wd|phrase)?|pwd|secret|secret(or)?key|api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|auth[_-]?token|access[_-]?token|refresh[_-]?token|bearer[_-]?token|token|credentials?|signing[_-]?key|encryption[_-]?key|session[_-]?secret)$/i;
-const PUBLIC_NAME = /^(public|pub)|publishable|client[_-]?id$/i;
+export const PUBLIC_NAME = /^(public|pub)|publishable|client[_-]?id$/i;
 /** Context names that mean "this string is not a secret". */
 const NON_SECRET_CONTEXT =
   /(hash|checksum|integrity|sha\d*|md5|etag|uuid|guid|id|url|uri|href|path|regex|pattern|selector|class(name)?|style|template|query|sql|label|message|text|title|placeholder|description|name|key[_-]?name|type)$/i;

@@ -11,6 +11,7 @@ import {
   ReviewBadges,
   SeverityBadge,
 } from '../components/Badges';
+import { AiPromptButton } from '../components/ai/AiPromptButton';
 import { CodeView, type CodeViewFixProps } from '../components/code/CodeView';
 import { CopyButton } from '../components/CopyButton';
 import { ErrorState, Loading } from '../components/States';
@@ -381,6 +382,14 @@ export function FindingPage() {
             : 'Low-confidence finding: the detector could not prove the data flow end to end. Verify before acting.'}
         </p>
       )}
+
+      <section className="card ai-prompt-card" aria-labelledby="ai-prompt-title">
+        <h2 id="ai-prompt-title">AI fix prompt</h2>
+        <AiPromptButton
+          label="Copy AI fix prompt"
+          load={(tool) => api.findingAiPrompt(f.id, tool)}
+        />
+      </section>
 
       <div className="finding-layout">
         <CodeView

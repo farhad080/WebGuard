@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { ScanReport, ScanSummary } from '@webguard/core';
+import type { ScanSummary } from '@webguard/core';
 import type { Worker } from 'bullmq';
 import request from 'supertest';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -12,6 +12,7 @@ import { prisma } from '../db.js';
 import { processScan } from '../scans/process-scan.js';
 import { closeScanQueue, createScanWorker, getScanQueue } from '../scans/queue.js';
 import { getStorage } from '../scans/storage.js';
+import { buildScanReport } from './build-report.js';
 import { escapeHtml, highlight } from './highlight.js';
 import { findChromium } from './render-pdf.js';
 import { computeRollup, RISK_MODEL } from './rollup.js';
@@ -139,44 +140,15 @@ describe('scan rollup persisted by the worker', () => {
   });
 });
 
-describe('GET /api/scans/:id/report.json', () => {
-  it('returns the full structured report with remediation and informational notes', async () => {
-    const scanId = await scanFixture('injection');
-    const res = await request(app)
-      .get(`/api/scans/${scanId}/report.json`)
-      .set('Authorization', alice);
-    expect(res.status).toBe(200);
-    const report = res.body as ScanReport;
-    expect(report).toMatchObject({
-      reportVersion: 1,
-      project: { id: projectId, name: 'Juice Shop' },
-      scan: { id: scanId, status: 'completed' },
-    });
-    expect(report.profile!.languages.map((l) => l.language)).toContain('typescript');
-    expect(report.rollup.total).toBe(report.findings.length);
-    expect(report.findings.length).toBeGreaterThan(0);
-    // Most severe first.
-    expect(report.findings[0]!.severity).toBe('critical');
-    for (const f of report.findings) {
-      expect(f.remediation, f.detectorId).not.toBeNull();
-      expect(f.remediation!.steps.length).toBeGreaterThan(0);
-      expect(f.remediation!.secureExample.after).toBeTruthy();
-    }
-    expect(report.informationalNotes.flatMap((n) => n.references)).toEqual([
-      'Juice Shop #15',
-      'Juice Shop #17',
-      'Juice Shop #33',
-      'Juice Shop #34',
-    ]);
-  });
-});
-
 describe('GET /api/scans/:id/report.html', () => {
   it('renders every finding as self-contained HTML with no external resources', async () => {
     const scanId = await scanFixture('xss');
-    const json = (
-      await request(app).get(`/api/scans/${scanId}/report.json`).set('Authorization', alice)
-    ).body as ScanReport;
+    // The report model the HTML (and PDF) renderer is built from.
+    const scan = await prisma.scan.findUniqueOrThrow({
+      where: { id: scanId },
+      include: { project: true },
+    });
+    const report = await buildScanReport(scan, scan.project);
     const res = await request(app)
       .get(`/api/scans/${scanId}/report.html`)
       .set('Authorization', alice);
@@ -184,7 +156,7 @@ describe('GET /api/scans/:id/report.html', () => {
     expect(res.headers['content-type']).toMatch(/text\/html/);
     const html = res.text;
 
-    expect(html.match(/<article class="finding"/g)?.length).toBe(json.findings.length);
+    expect(html.match(/<article class="finding"/g)?.length).toBe(report.findings.length);
     // No external assets of any kind: scripts, stylesheets, images, fonts, imports.
     expect(html).not.toMatch(/<script/i);
     expect(html).not.toMatch(/<link\b/i);
@@ -200,7 +172,7 @@ describe('GET /api/scans/:id/report.html', () => {
     expect(html).not.toContain("'<b>' + req.query.id");
     expect(html).toContain('&lt;b&gt;');
     // Grade, severity cards, remediation, and the informational section are present.
-    expect(html).toContain(`>${json.rollup.grade}</b>`);
+    expect(html).toContain(`>${report.rollup.grade}</b>`);
     expect(html).toContain('How to fix');
     expect(html).toContain('Review manually (informational)');
   });
@@ -250,7 +222,7 @@ describe('GET /api/scans/:id/report.pdf', () => {
 describe('report ownership and state', () => {
   it("returns 404 for another user's scan on every report endpoint", async () => {
     const scanId = await scanFixture('injection');
-    for (const ext of ['json', 'html', 'pdf']) {
+    for (const ext of ['html', 'pdf']) {
       expect(
         (await request(app).get(`/api/scans/${scanId}/report.${ext}`).set('Authorization', bob))
           .status,
@@ -258,9 +230,18 @@ describe('report ownership and state', () => {
       expect((await request(app).get(`/api/scans/${scanId}/report.${ext}`)).status).toBe(401);
     }
     expect(
-      (await request(app).get('/api/scans/not-a-uuid/report.json').set('Authorization', alice))
+      (await request(app).get('/api/scans/not-a-uuid/report.html').set('Authorization', alice))
         .status,
     ).toBe(404);
+  });
+
+  it('no longer serves a JSON report download', async () => {
+    const scanId = await scanFixture('injection');
+    const res = await request(app)
+      .get(`/api/scans/${scanId}/report.json`)
+      .set('Authorization', alice);
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: 'Not found' });
   });
 
   it('returns 409 for a scan that has not completed', async () => {
@@ -269,10 +250,16 @@ describe('report ownership and state', () => {
       .post(`/api/projects/${projectId}/scans`)
       .set('Authorization', alice)
       .attach('file', zip, { filename: 'a.zip', contentType: 'application/zip' });
-    expect(
-      (await request(app).get(`/api/scans/${res.body.id}/report.json`).set('Authorization', alice))
-        .status,
-    ).toBe(409);
+    for (const ext of ['html', 'pdf']) {
+      expect(
+        (
+          await request(app)
+            .get(`/api/scans/${res.body.id}/report.${ext}`)
+            .set('Authorization', alice)
+        ).status,
+        ext,
+      ).toBe(409);
+    }
   });
 });
 

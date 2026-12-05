@@ -206,6 +206,11 @@ export const config = {
     return Math.floor(positiveNumber('MAX_VIEW_FILE_KB', 2048) * 1024);
   },
 
+  /** Most findings one combined AI fix prompt includes (MAX_PROMPT_FINDINGS, default 25). */
+  get maxPromptFindings(): number {
+    return Math.floor(positiveNumber('MAX_PROMPT_FINDINGS', 25));
+  },
+
   /** Source files larger than this are profiled but not parsed (minified/generated code). */
   get analysisMaxFileBytes(): number {
     return positiveNumber('ANALYSIS_MAX_FILE_BYTES', 1 * MiB);

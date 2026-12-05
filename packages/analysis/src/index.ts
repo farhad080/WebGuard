@@ -115,6 +115,13 @@ export {
   type SecretsDetectorOptions,
 } from './detection/detectors/a5-hardcoded-secrets.js';
 export { weakCrypto } from './detection/detectors/a6-weak-crypto.js';
+export {
+  scrubSecrets,
+  redactValue,
+  replaceFlaggedLines,
+  REDACTED,
+  type FlaggedSecretLines,
+} from './detection/redaction.js';
 
 // Taint tracing
 export {

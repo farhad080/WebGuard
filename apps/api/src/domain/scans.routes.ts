@@ -10,8 +10,10 @@ import type {
 } from '@webguard/core';
 import { Router } from 'express';
 import { authMiddleware } from '../auth/middleware.js';
+import { config } from '../config.js';
 import { prisma } from '../db.js';
 import { asyncHandler } from '../middleware/async-handler.js';
+import { AiFixPromptService, parsePromptTool, PROMPT_TOOLS } from '../prompts/ai-fix-prompt.js';
 import { diffFindings } from './compare.js';
 import { findOwnedScan, parseId } from './ownership.js';
 import { readScanFile } from './scan-file.js';
@@ -93,6 +95,73 @@ scansRouter.get(
     };
     res.setHeader('Cache-Control', 'private, no-cache');
     res.json(body);
+  }),
+);
+
+const SEVERITY_VALUES = new Set<Severity>(['critical', 'high', 'medium', 'low', 'info']);
+
+/**
+ * A combined, copy-ready AI fix prompt (no LLM): `?file=<path>` for every finding in one
+ * file, `?severity=critical,high` for every finding of those severities (both together
+ * intersect). Capped at MAX_PROMPT_FINDINGS, most severe first. `?tool=` picks the wording.
+ */
+scansRouter.get(
+  '/:id/ai-prompt',
+  asyncHandler(async (req, res) => {
+    const id = parseId(req.params.id);
+    const scan = id && (await findOwnedScan(req.user!.id, id));
+    if (!scan) {
+      res.status(404).json(notFound);
+      return;
+    }
+    const tool = parsePromptTool(req.query.tool);
+    if (!tool) {
+      res.status(400).json({ error: `Unknown tool; use one of: ${PROMPT_TOOLS.join(', ')}` });
+      return;
+    }
+    const file = typeof req.query.file === 'string' ? req.query.file : '';
+    const severityRaw = typeof req.query.severity === 'string' ? req.query.severity : '';
+    const severities = severityRaw
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+    if (severities.some((s) => !SEVERITY_VALUES.has(s as Severity))) {
+      res.status(400).json({ error: 'severity must be a comma-separated list of severities' });
+      return;
+    }
+    if (!file && severities.length === 0) {
+      res.status(400).json({ error: 'Pass file=<path> and/or severity=<list>' });
+      return;
+    }
+    if (file.length > 1024) {
+      res.status(400).json({ error: 'Path is too long' });
+      return;
+    }
+    if (scan.status !== 'completed') {
+      res
+        .status(409)
+        .json({ error: `Scan is ${scan.status}; prompts are available once it completes` });
+      return;
+    }
+
+    const where: Prisma.FindingWhereInput = { scanId: scan.id };
+    if (file) where.filePath = file;
+    if (severities.length > 0) where.severity = { in: severities as Severity[] };
+    const rows = await prisma.finding.findMany({ where });
+    if (rows.length === 0) {
+      res.status(404).json({ error: 'No findings match' });
+      return;
+    }
+
+    const label = severities.map((s) => s[0]!.toUpperCase() + s.slice(1)).join(' & ');
+    const heading = file
+      ? `Fix ${severities.length ? `${label} ` : ''}security issues in ${file}`
+      : `Fix all ${label} security issues`;
+    const service = new AiFixPromptService(scan, config.maxPromptFindings);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json(
+      await service.combined(rows.map(toFinding), tool, file ? 'file' : 'severity', heading),
+    );
   }),
 );
 

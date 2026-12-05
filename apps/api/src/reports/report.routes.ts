@@ -10,7 +10,10 @@ import { buildScanReport } from './build-report.js';
 import { renderReportHtml } from './render-html.js';
 import { findStoredPdf } from './report-service.js';
 
-/** Report exports, mounted under /api/scans. Same ownership rule: other users' scans are 404. */
+/**
+ * Report exports (HTML and PDF), mounted under /api/scans. Same ownership rule: other users'
+ * scans are 404.
+ */
 export const reportsRouter = Router();
 reportsRouter.use(authMiddleware);
 
@@ -32,16 +35,6 @@ async function loadCompletedScan(req: Request, res: Response) {
 }
 
 const fileName = (scanId: string, ext: string) => `webguard-report-${scanId}.${ext}`;
-
-reportsRouter.get(
-  '/:id/report.json',
-  asyncHandler(async (req, res) => {
-    const loaded = await loadCompletedScan(req, res);
-    if (!loaded) return;
-    res.setHeader('Content-Disposition', `inline; filename="${fileName(loaded.scan.id, 'json')}"`);
-    res.json(await buildScanReport(loaded.scan, loaded.project));
-  }),
-);
 
 reportsRouter.get(
   '/:id/report.html',

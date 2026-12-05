@@ -723,3 +723,25 @@ export interface FindingFixStatusResponse {
   message?: string;
   canUndo: boolean;
 }
+
+// ---------------------------------------------------------------------------
+// AI fix prompts (GET /api/findings/:id/ai-prompt, GET /api/scans/:id/ai-prompt)
+// ---------------------------------------------------------------------------
+
+/** Which AI coding tool the prompt's wording targets. The content is the same for all. */
+export type AiPromptTool = 'generic' | 'claude-code' | 'copilot' | 'cursor' | 'chatgpt';
+
+/** A copy-ready fix prompt, assembled from stored scan data (no LLM is involved). */
+export interface AiFixPrompt {
+  tool: AiPromptTool;
+  scope: 'finding' | 'file' | 'severity';
+  /** One-line description, e.g. "Fix 3 issues in server.js". */
+  title: string;
+  /** The prompt text (Markdown), secrets redacted. */
+  prompt: string;
+  /** Findings matching the request. */
+  totalFindings: number;
+  /** Findings included in the prompt (≤ MAX_PROMPT_FINDINGS). */
+  includedFindings: number;
+  truncated: boolean;
+}

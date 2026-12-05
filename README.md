@@ -27,7 +27,7 @@ npm run demo
 
 Open http://localhost:5173 and sign in as **`demo@webguard.local` / `webguard-demo`**. Open
 the Acme Shop project and select its scan to see the dashboard, findings, Monaco code view,
-and the HTML/PDF/JSON reports. Ctrl+C stops everything.
+and the HTML and PDF reports. Ctrl+C stops everything.
 
 The scan finds SQL injection, reflected XSS, a hardcoded Stripe-style secret, MD5 password
 hashing, a vulnerable dependency and a typosquatted one, and server misconfiguration.
@@ -656,13 +656,13 @@ grade        = A < 10 ≤ B < 25 ≤ C < 50 ≤ D < 75 ≤ F
 Any critical finding with confidence ≥ 0.8 caps the grade at D (never better), and
 `gradeReason` explains the result.
 
-**Exports** (all require `Authorization: Bearer`; other users' scans → 404; unfinished scans → 409):
+**Exports.** Reports come in two formats, HTML and PDF. Both require `Authorization: Bearer`;
+other users' scans answer 404 and unfinished scans 409:
 
-| Endpoint                         | Returns                                                                                                                                                                                                                                                    |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/scans/:id/report.json` | The full `ScanReport`: project, scan, profile summary, rollup, every finding (file:line, snippet, OWASP, CWE, severity, confidence, evidence, explanation, remediation), the informational notes (#15/#17/#33/#34), and detector errors. Machine-readable. |
-| `GET /api/scans/:id/report.html` | Self-contained HTML: inline CSS, no scripts, no external assets (CSP `default-src 'none'`). Shows the grade, severity summary, OWASP table, and each finding with an HTML-escaped, syntax-highlighted snippet and its fix.                                 |
-| `GET /api/scans/:id/report.pdf`  | The same report as PDF. Streams the stored file, which is recorded as a `report` artifact.                                                                                                                                                                 |
+| Endpoint                         | Returns                                                                                                                                                                                                                    |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/scans/:id/report.html` | Self-contained HTML: inline CSS, no scripts, no external assets (CSP `default-src 'none'`). Shows the grade, severity summary, OWASP table, and each finding with an HTML-escaped, syntax-highlighted snippet and its fix. |
+| `GET /api/scans/:id/report.pdf`  | The same report as PDF. Streams the stored file, which is recorded as a `report` artifact.                                                                                                                                 |
 
 PDFs are rendered by the **worker**, never on the request thread. The worker pre-renders one
 when a scan completes (`REPORT_PDF_ON_COMPLETE`). If none exists yet, the endpoint queues a
@@ -760,6 +760,87 @@ inside a block comment, counts as comment. Code with a trailing comment counts a
 comment opens a multi-line span only at the start of a line, so a glob like `'**/*.js'` in a
 string never swallows the lines after it.
 
+## AI fix prompts
+
+Every finding offers a **copy-ready prompt** that a developer can paste into an AI coding agent
+(Claude Code, GitHub Copilot, Cursor, ChatGPT, or any other) to fix the issue. The prompts are
+**template-based**: WebGuard assembles them from data it already stored for the scan. **No AI
+or LLM runs inside WebGuard** to build them, and WebGuard never runs the prompts.
+
+Each prompt contains:
+
+- **The issue.** The issue name (the detector's title), the suggested fix, the severity and
+  detector confidence, the OWASP Top 10 category, and the CWE id with a link. Findings stored
+  without a CWE fall back to their detector's CWE.
+- **The code.** The file and line range, plus the flagged lines with 4 lines of context on each
+  side, numbered, with the flagged lines marked `>`. The context is read from the scan's
+  extracted copy, using the same confined read as the file viewer. If that copy is missing or
+  binary, the snippet stored with the finding is used instead.
+- **Why it's dangerous.** The explanation, how the issue is exploited, its impact, and the
+  source → sink trace the detector recorded.
+- **The secure fix approach.** The remediation steps and the before/after secure example.
+- **Rules for the agent.** Fix only this issue, keep behaviour unchanged, change as little as
+  possible, follow the project's existing style and libraries, and add or update a test that
+  covers the fix. It must not put secrets in code, and it should stop and explain when a fix
+  would change behaviour.
+- **How to verify.** Run the tests, check by hand that the exploit no longer works (with a
+  check specific to the issue type, e.g. a `' OR '1'='1` payload for SQL injection), and
+  re-scan with WebGuard to confirm the finding is gone.
+
+| Endpoint                                              | Prompt                                                                        |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `GET /api/findings/:id/ai-prompt`                     | One finding                                                                   |
+| `GET /api/scans/:id/ai-prompt?file=<path>`            | Every finding in one file ("Fix all in this file")                            |
+| `GET /api/scans/:id/ai-prompt?severity=critical,high` | Every finding of those severities across the scan ("Fix all Critical & High") |
+
+All three require `Authorization: Bearer`. A finding or scan owned by another user answers
+`404`. They return `{ tool, scope, title, prompt, totalFindings, includedFindings, truncated }`.
+`file` and `severity` can be combined (they intersect). The scan endpoint answers `400`
+without either parameter, `404` when nothing matches, and `409` for a scan that hasn't
+completed.
+
+**Tool variants.** `?tool=` is one of `generic` (the default), `claude-code`, `copilot`,
+`cursor` or `chatgpt`. It changes only the framing:
+
+- Claude Code and Cursor: agent phrasing ("open the file and fix it in the repository, run the
+  tests").
+- Copilot: inline-edit phrasing (`#file`, "propose an edit I can accept").
+- ChatGPT: paste-the-file phrasing, ending with a line to paste the file under. It first
+  reminds the user to replace real secrets in their own copy of the file, because WebGuard
+  can only redact the prompt, not what gets pasted under it.
+
+The issue, code, fix, rules and verification content is identical for every tool.
+
+**Combined prompts** list the findings most severe first and are capped at
+`MAX_PROMPT_FINDINGS` (default 25). When more findings match, the prompt says how many it
+includes ("includes 25 of 40 … fix these, re-scan, then generate a new prompt for the rest"),
+and the response sets `truncated: true`.
+
+**Secrets are never included.** Redaction is centralized, and every prompt path goes through
+both steps:
+
+1. Every line that the secrets detector (A5) flagged is replaced with that finding's stored,
+   already-redacted snippet. This happens in the same file read the viewer uses, and covers
+   secret lines that fall inside another finding's context.
+2. The finished prompt goes through `scrubSecrets`, which reuses the secrets detector's own
+   knowledge: vendor key formats (AWS, Stripe, GitHub, Slack, …), credential-named
+   assignments (`password = '…'`, `API_KEY=…`), passwords in connection URLs, and PEM private
+   key blocks.
+
+Values keep only a short prefix plus `…REDACTED` (e.g. `sk_l…REDACTED`). Placeholders such
+as `changeme` or `${API_KEY}`, and code such as `process.env.X`, are left alone.
+
+**In the UI:**
+
+- **Copy AI fix prompt** on every finding's detail page.
+- **Fix all in this file** in the file viewer's side panel.
+- **Fix all Critical & High** above the findings table.
+
+Each has a tool picker (remembered per browser) and copies the prompt with a "Copied ✓"
+confirmation. A **View prompt** dialog shows the text to copy by hand, and opens on its own
+when the browser blocks clipboard access. Each control also says that the prompt is for
+pasting into an external AI agent and that WebGuard doesn't run it.
+
 ## Frontend
 
 `apps/web` is a React + TypeScript SPA built with Vite, React Router, and TanStack Query.
@@ -847,7 +928,9 @@ log, because no mail transport is configured.
   `GET /api/scans/:id/file` fetch (one cached query per scan and path), in the same Monaco
   component. Lines flagged by the secrets detector are replaced with their redacted snippet,
   so neither view ever re-exposes a secret.
-- **Reports.** Downloads use `fetch` with the Bearer token and are saved from a Blob. The HTML
+- **Reports.** The scan and report pages offer two exports, **Open HTML report** and
+  **Download PDF**. The PDF download uses `fetch` with the Bearer token and is saved from a
+  Blob. The HTML
   report is shown in `<iframe sandbox>` with no scripts and an opaque origin, so its embedded
   code can never run as the app.
 - **States.** Every data view has loading, empty, and error states. Long scans never block the
@@ -920,20 +1003,22 @@ artifacts) and are indexed; `findings` also has a composite index on `(scan_id, 
 
 All routes require `Authorization: Bearer <token>`. Resources owned by another user return `404`.
 
-| Method | Path                      | Notes                                                                                                                                                           |
-| ------ | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| POST   | `/api/projects`           | `{ name }` → `201` project                                                                                                                                      |
-| GET    | `/api/projects`           | Current user's projects, newest first, each with `lastScan` (status, rollup)                                                                                    |
-| GET    | `/api/projects/:id`       | One project                                                                                                                                                     |
-| PATCH  | `/api/projects/:id`       | `{ name }` → renamed project                                                                                                                                    |
-| DELETE | `/api/projects/:id`       | `204`; cascades to scans/findings/artifacts                                                                                                                     |
-| POST   | `/api/projects/:id/scans` | Multipart ZIP upload (field `file`) → `201` queued scan                                                                                                         |
-| GET    | `/api/projects/:id/scans` | Scans for a project, newest first                                                                                                                               |
-| GET    | `/api/scans/:id`          | One scan with status and summary                                                                                                                                |
-| GET    | `/api/scans/:id/findings` | Filters: `severity` (one or comma-separated), `owaspCategory`, `minConfidence`                                                                                  |
-| GET    | `/api/scans/:id/compare`  | `?against=<scanId>` → `{ scan, against, fixed, new, persisting, summary }`; both scans must be completed and in the same project (`409` / `400` otherwise)      |
-| GET    | `/api/scans/:id/stats`    | Project Overview statistics stored with the scan (`{ scanId, status, stats, error }`; partial for a failed scan); see [Project statistics](#project-statistics) |
-| GET    | `/api/scans/:id/file`     | `?path=` → one extracted file as JSON (secret lines redacted, path-confined, `MAX_VIEW_FILE_KB` cap); see [Source file endpoint](#source-file-endpoint)         |
+| Method | Path                          | Notes                                                                                                                                                           |
+| ------ | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/api/projects`               | `{ name }` → `201` project                                                                                                                                      |
+| GET    | `/api/projects`               | Current user's projects, newest first, each with `lastScan` (status, rollup)                                                                                    |
+| GET    | `/api/projects/:id`           | One project                                                                                                                                                     |
+| PATCH  | `/api/projects/:id`           | `{ name }` → renamed project                                                                                                                                    |
+| DELETE | `/api/projects/:id`           | `204`; cascades to scans/findings/artifacts                                                                                                                     |
+| POST   | `/api/projects/:id/scans`     | Multipart ZIP upload (field `file`) → `201` queued scan                                                                                                         |
+| GET    | `/api/projects/:id/scans`     | Scans for a project, newest first                                                                                                                               |
+| GET    | `/api/scans/:id`              | One scan with status and summary                                                                                                                                |
+| GET    | `/api/scans/:id/findings`     | Filters: `severity` (one or comma-separated), `owaspCategory`, `minConfidence`                                                                                  |
+| GET    | `/api/scans/:id/compare`      | `?against=<scanId>` → `{ scan, against, fixed, new, persisting, summary }`; both scans must be completed and in the same project (`409` / `400` otherwise)      |
+| GET    | `/api/scans/:id/ai-prompt`    | Combined AI fix prompt: `?file=` and/or `?severity=`, `?tool=`; see [AI fix prompts](#ai-fix-prompts)                                                           |
+| GET    | `/api/findings/:id/ai-prompt` | One finding's AI fix prompt (`?tool=`); see [AI fix prompts](#ai-fix-prompts)                                                                                   |
+| GET    | `/api/scans/:id/stats`        | Project Overview statistics stored with the scan (`{ scanId, status, stats, error }`; partial for a failed scan); see [Project statistics](#project-statistics) |
+| GET    | `/api/scans/:id/file`         | `?path=` → one extracted file as JSON (secret lines redacted, path-confined, `MAX_VIEW_FILE_KB` cap); see [Source file endpoint](#source-file-endpoint)         |
 
 `DELETE /api/projects/:id` also removes the project's stored files. `POST /api/auth/*` and
 uploads are rate-limited and answer `429` when over the limit (see
@@ -1063,6 +1148,7 @@ see `.env.example`.
 | `MAX_UPLOAD_MB` / `UPLOAD_TIMEOUT_MS`                                | 512 / 600000                            | Upload size cap / upload time limit ([details](#limits--configuration)) |
 | `MAX_EXTRACTED_FILES` / `MAX_EXTRACTED_MB` / `MAX_COMPRESSION_RATIO` | 100,000 / 2048 MB / 200                 | Zip-bomb limits ([details](#limits--configuration))                     |
 | `ANALYSIS_MAX_FILE_BYTES`                                            | 1 MB                                    | Larger files are profiled but not parsed                                |
+| `MAX_PROMPT_FINDINGS`                                                | 25                                      | Most findings in one combined AI fix prompt                             |
 | `MAX_VIEW_FILE_KB`                                                   | 2048                                    | File viewer cap; larger files return their head with `truncated: true`  |
 | `SCAN_TIMEOUT_MS`                                                    | 600000                                  | Wall-clock limit per scan job                                           |
 | `SCAN_MAX_HEAP_MB`                                                   | 1024                                    | Heap cap for the analysis thread                                        |

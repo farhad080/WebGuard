@@ -10,6 +10,8 @@ import {
   startFindingFix,
   undoFindingFix,
 } from '../autofix/finding-fix.js';
+import { config } from '../config.js';
+import { AiFixPromptService, parsePromptTool, PROMPT_TOOLS } from '../prompts/ai-fix-prompt.js';
 import { prisma } from '../db.js';
 import { asyncHandler } from '../middleware/async-handler.js';
 import { parseId } from './ownership.js';
@@ -137,5 +139,35 @@ findingsRouter.post(
     } catch (err) {
       if (!handleFixDomainError(err, res)) throw err;
     }
+  }),
+);
+
+/**
+ * A copy-ready AI fix prompt for one finding, assembled from stored data (no LLM). Same
+ * ownership rule as above. `?tool=` picks the wording: generic (default), claude-code,
+ * copilot, cursor, chatgpt.
+ */
+findingsRouter.get(
+  '/:id/ai-prompt',
+  asyncHandler(async (req, res) => {
+    const id = parseId(req.params.id);
+    const row = id
+      ? await prisma.finding.findFirst({
+          where: { id, scan: { project: { userId: req.user!.id } } },
+          include: { scan: true },
+        })
+      : null;
+    if (!row) {
+      res.status(404).json({ error: 'Not found' });
+      return;
+    }
+    const tool = parsePromptTool(req.query.tool);
+    if (!tool) {
+      res.status(400).json({ error: `Unknown tool; use one of: ${PROMPT_TOOLS.join(', ')}` });
+      return;
+    }
+    const service = new AiFixPromptService(row.scan, config.maxPromptFindings);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json(await service.forFinding(toFinding(row), tool));
   }),
 );

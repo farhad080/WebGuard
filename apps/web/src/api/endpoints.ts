@@ -1,4 +1,6 @@
 import type {
+  AiFixPrompt,
+  AiPromptTool,
   AutoFixJob,
   Finding,
   FindingFixStatusResponse,
@@ -82,6 +84,20 @@ export const api = {
     apiJson<FindingFixStatusResponse>(`/api/findings/${enc(id)}/fix/undo`, { method: 'POST' }),
   compareScans: (scanId: string, againstId: string) =>
     apiJson<ScanComparison>(`/api/scans/${enc(scanId)}/compare?against=${enc(againstId)}`),
+  /** Copy-ready AI fix prompt for one finding (template-based; WebGuard runs no AI). */
+  findingAiPrompt: (findingId: string, tool: AiPromptTool) =>
+    apiJson<AiFixPrompt>(`/api/findings/${enc(findingId)}/ai-prompt?tool=${enc(tool)}`),
+  /** Combined prompt: every finding in a file and/or of the given severities. */
+  scanAiPrompt: (
+    scanId: string,
+    filter: { file?: string; severity?: Severity[] },
+    tool: AiPromptTool,
+  ) => {
+    const q = new URLSearchParams({ tool });
+    if (filter.file) q.set('file', filter.file);
+    if (filter.severity?.length) q.set('severity', filter.severity.join(','));
+    return apiJson<AiFixPrompt>(`/api/scans/${enc(scanId)}/ai-prompt?${q.toString()}`);
+  },
   /** Project Overview statistics stored with the scan (partial for a failed scan). */
   getStats: (scanId: string) => apiJson<ScanStatsResponse>(`/api/scans/${enc(scanId)}/stats`),
   /** One file of the scan's extracted copy (secret-redacted, size-capped). */
@@ -90,9 +106,9 @@ export const api = {
 
   // reports
   reportHtml: (scanId: string) => apiJson<string>(`/api/scans/${enc(scanId)}/report.html`),
-  /** Resolves to the file blob; throws ApiError(202) while the PDF is still rendering. */
-  reportBlob: async (scanId: string, kind: 'json' | 'pdf'): Promise<Blob> => {
-    const res = await apiFetch(`/api/scans/${enc(scanId)}/report.${kind}`);
+  /** Resolves to the PDF blob; throws ApiError(202) while the PDF is still rendering. */
+  reportPdf: async (scanId: string): Promise<Blob> => {
+    const res = await apiFetch(`/api/scans/${enc(scanId)}/report.pdf`);
     if (res.status === 202) {
       const retry = Number(res.headers.get('Retry-After') ?? 10);
       throw new ApiError(202, `The PDF is still being generated. Try again in ${retry}s.`);

@@ -1,7 +1,12 @@
 import os from 'node:os';
 import path from 'node:path';
 import type { Scan } from '@prisma/client';
-import { BINARY_EXTENSIONS, detectLanguage, ignoredDirOf } from '@webguard/analysis';
+import {
+  BINARY_EXTENSIONS,
+  detectLanguage,
+  ignoredDirOf,
+  replaceFlaggedLines,
+} from '@webguard/analysis';
 import type { ScanFile, ScanFileMissingReason, ScanSummary } from '@webguard/core';
 import { config } from '../config.js';
 import { prisma } from '../db.js';
@@ -171,15 +176,11 @@ export async function readScanFile(scan: Scan, rawPath: unknown): Promise<ScanFi
     },
     select: { lineStart: true, lineEnd: true, snippet: true },
   });
-  for (const s of secrets) {
-    const redacted = s.snippet.split('\n');
-    for (let line = s.lineStart; line <= s.lineEnd && line <= lines.length; line++) {
-      lines[line - 1] = redacted[line - s.lineStart] ?? '[redacted]';
-    }
-  }
+  // The same flagged-line redaction the AI fix prompts rely on (one implementation).
+  const redacted = replaceFlaggedLines(lines, 1, secrets);
 
-  const content = lines.join('\n');
+  const content = redacted.join('\n');
   // A trailing newline does not start another line.
-  const lineCount = content === '' ? 0 : lines.length - (content.endsWith('\n') ? 1 : 0);
+  const lineCount = content === '' ? 0 : redacted.length - (content.endsWith('\n') ? 1 : 0);
   return { ok: true, file: { ...base, lineCount, content, truncated, binary: false } };
 }

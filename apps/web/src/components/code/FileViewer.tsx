@@ -2,6 +2,8 @@ import type { Finding } from '@webguard/core';
 import { lazy, Suspense, useEffect, useId, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { findingTitle, formatBytes, formatLocation } from '../../lib/findings';
+import { api } from '../../api/endpoints';
+import { AiPromptButton } from '../ai/AiPromptButton';
 import { SeverityBadge } from '../Badges';
 import { Loading } from '../States';
 import { BinaryFile, FileUnavailable, TruncatedNotice } from './FileStatus';
@@ -200,6 +202,15 @@ export function FileViewer({
                 </li>
               ))}
             </ul>
+            {sorted.length > 0 && (
+              <div className="file-viewer-ai">
+                <AiPromptButton
+                  label={sorted.length === 1 ? 'Copy AI fix prompt' : 'Fix all in this file'}
+                  className="btn btn-small btn-secondary"
+                  load={(tool) => api.scanAiPrompt(scanId, { file: path }, tool)}
+                />
+              </div>
+            )}
           </nav>
 
           <div className="file-viewer-code">

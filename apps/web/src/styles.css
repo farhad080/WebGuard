@@ -2185,3 +2185,104 @@ dd {
   margin: 6px 0 0 18px;
   padding: 0;
 }
+
+/* ---------- AI fix prompts ---------- */
+
+.ai-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ai-prompt-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ai-prompt-tool select {
+  min-height: 36px;
+}
+.ai-prompt-note {
+  margin: 0;
+}
+.ai-prompt-card h2 {
+  font-size: 1rem;
+}
+.findings-ai {
+  margin: 4px 0 12px;
+}
+.file-viewer-ai {
+  margin: 12px 6px 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.file-viewer-ai .ai-prompt-tool select {
+  max-width: 100%;
+  min-height: 30px;
+  font-size: 0.82rem;
+}
+.prompt-backdrop {
+  z-index: 60;
+}
+.prompt-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(900px, 100%);
+  height: min(780px, 100%);
+  padding: 16px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+}
+.prompt-dialog-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.prompt-dialog-head h2 {
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.prompt-dialog-head p {
+  margin: 2px 0 0;
+}
+.prompt-text {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  resize: none;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  /* Show code exactly as it will be pasted: no `=>` → ⇒ ligatures. */
+  font-variant-ligatures: none;
+  overflow: auto;
+}
+.prompt-dialog-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.prompt-dialog-foot p {
+  margin: 0;
+  flex: 1 1 260px;
+}
+@media (max-width: 760px) {
+  .prompt-dialog {
+    height: 100%;
+    border-radius: 0;
+  }
+}

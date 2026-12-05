@@ -139,7 +139,7 @@ describe('findings file viewer', () => {
     // Side list: only this file's findings, the opened one current.
     const list = within(dialog).getByRole('navigation', { name: 'Findings in server.js' });
     expect(list).toHaveTextContent('2 findings in this file');
-    expect(within(list).getAllByRole('button')).toHaveLength(2);
+    expect(within(within(list).getByRole('list')).getAllByRole('button')).toHaveLength(2);
     expect(within(list).getByRole('button', { current: true })).toHaveTextContent('L13–15');
 
     // Picking the other finding moves the highlight; the file is not fetched again.
