@@ -5,6 +5,7 @@ import { rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import { authMiddleware } from './auth/middleware.js';
 import { authRouter } from './auth/routes.js';
+import { autoFixRouter } from './autofix/autofix.routes.js';
 import { config } from './config.js';
 import { findingsRouter } from './domain/findings.routes.js';
 import { projectsRouter } from './domain/projects.routes.js';
@@ -54,6 +55,12 @@ export function createApp(options: AppOptions = {}): Express {
     res.status(200).json({
       maxUploadMb: config.maxUploadMb,
       maxUploadBytes: config.maxUploadBytes,
+      maxExtractedMb: Math.round(config.extraction.maxTotalBytes / (1024 * 1024)),
+      maxExtractedBytes: config.extraction.maxTotalBytes,
+      maxExtractedFiles: config.extraction.maxFiles,
+      analysisMaxFileBytes: config.analysisMaxFileBytes,
+      autoFixMaxUploadMb: config.autoFix.maxUploadMb,
+      autoFixMaxUploadBytes: config.autoFix.maxUploadBytes,
     });
   });
 
@@ -78,6 +85,9 @@ export function createApp(options: AppOptions = {}): Express {
 
   app.use('/api/auth', authLimiter, authRouter);
   app.post('/api/projects/:id/scans', authMiddleware, uploadLimiter);
+  app.post('/api/projects/:id/autofix', authMiddleware, uploadLimiter);
+  app.post('/api/autofix', authMiddleware, uploadLimiter);
+  app.use('/api/autofix', autoFixRouter);
   app.use('/api/projects', projectsRouter);
   app.use('/api/scans', scansRouter);
   app.use('/api/scans', reportsRouter);

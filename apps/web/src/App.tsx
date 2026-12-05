@@ -23,6 +23,12 @@ const HistoryPage = lazy(() =>
 const ReportViewerPage = lazy(() =>
   import('./pages/ReportViewerPage').then((m) => ({ default: m.ReportViewerPage })),
 );
+const AutoFixUploadPage = lazy(() =>
+  import('./pages/AutoFixPage').then((m) => ({ default: m.AutoFixUploadPage })),
+);
+const AutoFixDetailPage = lazy(() =>
+  import('./pages/AutoFixPage').then((m) => ({ default: m.AutoFixDetailPage })),
+);
 
 const page = (node: ReactNode) => <Suspense fallback={<Loading />}>{node}</Suspense>;
 
@@ -75,6 +81,8 @@ export function AppRoutes() {
         <Route path="/scans/:scanId" element={page(<ScanPage />)} />
         <Route path="/scans/:scanId/report" element={page(<ReportViewerPage />)} />
         <Route path="/findings/:findingId" element={page(<FindingPage />)} />
+        <Route path="/autofix" element={page(<AutoFixUploadPage />)} />
+        <Route path="/autofix/:jobId" element={page(<AutoFixDetailPage />)} />
         <Route path="/account" element={<AccountPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

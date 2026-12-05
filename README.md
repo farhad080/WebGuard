@@ -911,6 +911,7 @@ users 1──* projects 1──* scans 1──* findings
 | `findings`              | A detected vulnerability at a file/line                          | `scan_id → scans`, `detector_id`, `owasp_category`, `severity`, `confidence` (0–1), `file_path`, `line_start`, `line_end`, `snippet`, `fix_suggestion`    |
 | `artifacts`             | Files produced for a scan (uploaded ZIP, extracted tree, report) | `scan_id → scans`, `kind` (`raw_zip`/`extracted`/`report`), `storage_key`                                                                                 |
 | `password_reset_tokens` | Single-use password reset links                                  | `user_id → users`, `token_hash` (unique, SHA-256), `expires_at`, `used_at`                                                                                |
+| `auto_fix_jobs`         | Background Auto-Fix runs and expiring repaired archives          | `user_id → users`, `project_id → projects?`, `status`, `progress_fixed`, `progress_total`, `summary_json`, `report_markdown`, `fixed_zip_key`, `expires_at` |
 
 All foreign keys cascade on delete (deleting a project removes its scans, findings, and
 artifacts) and are indexed; `findings` also has a composite index on `(scan_id, severity)`.
@@ -946,6 +947,105 @@ detector id + file path + whitespace-normalized code, or the line range when the
 - Fingerprints are matched one-to-one, closest line first, so a third copy of the same bug is
   reported as new.
 - `summary` adds the deltas in total findings and risk score.
+
+## Auto-Fix (Local Qwen2.5-Coder-7B-Instruct)
+
+WebGuard includes an end-to-end **Auto-Fix** workflow (**Auto-Fix** in the top navigation bar or **Auto-Fix a ZIP** on any project page):
+
+```
+POST /api/autofix (or /api/projects/:id/autofix)
+  → validate .zip + size cap + PK magic bytes → enqueue BullMQ "autofix" job
+  → worker:
+      1. Safe unzip into a unique per-job temp folder (blocks zip-slip, skips symlinks,
+         caps total uncompressed size, entry count, compression ratio, and directory depth)
+      2. Run the existing WebGuard static scanner as-is and normalize findings
+      3. Group findings by file and fix one at a time:
+           - Authorization / business logic / CSRF / dependency upgrades → "Needs manual fix"
+           - Known simple patterns (weak MD5/SHA-1 password hashing, hardcoded secrets)
+             → deterministic rule-based fix templates FIRST
+           - Other code vulnerabilities (SQLi, XSS, NoSQLi, SSTI, ...)
+             → send ONLY the affected function/code block (wrapped in untrusted-code delimiters)
+               to Qwen2.5-Coder over HTTP at temperature 0.2
+      4. Verify EVERY fix before keeping it:
+           - Keep a backup copy of the file
+           - Syntax check without executing user code (`node --check`, `php -l`,
+             `python -m py_compile`, Babel AST / JSON parse)
+           - Re-run WebGuard on that file: the finding must be gone and 0 new findings may appear
+           - Retry up to `AUTOFIX_MAX_RETRIES` with the verification failure reason in the prompt;
+             if still failing, restore the original file and mark as needing manual fix
+      5. Write `WEBGUARD_FIX_REPORT.md` (with before/after diffs and a scope disclaimer),
+         re-zip fixed + untouched files, delete the temp folder, and expire old downloads
+```
+
+> **Scope notice:** Auto-Fix never claims a project is "100% vulnerability free". Repaired files are verified clean **only according to WebGuard's static analysis rules** and language syntax checks. Always review diffs in `WEBGUARD_FIX_REPORT.md` and run your test suite before deployment.
+
+### Running the local model server (`Qwen/Qwen2.5-Coder-7B-Instruct`)
+
+WebGuard calls [`Qwen/Qwen2.5-Coder-7B-Instruct`](https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct) over an OpenAI-compatible HTTP API (`/v1/chat/completions`), as a completely separate process with **zero filesystem or shell access**.
+
+**Option A — Ollama (easiest local setup):**
+
+```bash
+# Install Ollama from https://ollama.com, then pull & serve Qwen2.5-Coder 7B:
+ollama pull qwen2.5-coder:7b
+ollama serve
+```
+
+Default settings in `config/autofix.json` already match Ollama (`http://localhost:11434/v1/chat/completions`, model `qwen2.5-coder:7b`). To swap to a smaller or larger model (`qwen2.5-coder:3b`, `qwen2.5-coder:14b`, `qwen2.5-coder:32b`), change `AUTOFIX_LLM_MODEL` in `.env` or `llm.model` in `config/autofix.json` — no code changes needed.
+
+**Startup LLM health check & `llm_unavailable` fallback:**
+- At the beginning of every Auto-Fix job, the worker queries `GET /v1/models` (or `/api/tags` / a 1-token probe) on the configured `AUTOFIX_LLM_ENDPOINT` to verify the server is reachable and `AUTOFIX_LLM_MODEL` is actually installed.
+- If Ollama is stopped, unreachable, or returns `404` (`model 'qwen2.5-coder:7b' not found`), WebGuard **does not waste retries** calling the LLM: it marks the job `llm_unavailable` with the exact pull command (`ollama pull qwen2.5-coder:7b`), still applies and verifies all deterministic rule templates (weak password hashes, hardcoded secrets + `.env.example`, plain-text `innerHTML` → `textContent`), and lists the skipped LLM findings under **Not attempted: LLM unavailable** instead of **Fix Failed Verification**.
+- Retries (`AUTOFIX_MAX_RETRIES`) are only used for transient timeouts, `5xx` responses, or candidate patches that fail syntax/structure/WebGuard verification.
+
+**Option B — vLLM (GPU server):**
+
+```bash
+vllm serve Qwen/Qwen2.5-Coder-7B-Instruct \
+  --host 127.0.0.1 \
+  --port 8000 \
+  --max-model-len 8192
+```
+
+Then set in `.env` (or `config/autofix.json`):
+
+```env
+AUTOFIX_LLM_MODEL=Qwen/Qwen2.5-Coder-7B-Instruct
+AUTOFIX_LLM_ENDPOINT=http://localhost:8000/v1/chat/completions
+```
+
+### Auto-Fix API endpoints
+
+All endpoints require `Authorization: Bearer <token>` and enforce strict user ownership (`404` for any other user; `410` once a download expires).
+
+| Method | Path                        | Notes                                                                                      |
+| ------ | --------------------------- | ------------------------------------------------------------------------------------------ |
+| POST   | `/api/autofix`              | Multipart `.zip` upload (`file`, optional `projectId`) → `201` queued `AutoFixJob`         |
+| POST   | `/api/projects/:id/autofix` | Multipart `.zip` upload scoped to an owned project → `201` queued `AutoFixJob`             |
+| GET    | `/api/autofix`              | Current user's recent Auto-Fix jobs (optional `?projectId=`)                               |
+| GET    | `/api/autofix/:id`          | Live job status (`queued`/`scanning`/`fixing`/`verifying`/`completed`/`failed`) + summary  |
+| GET    | `/api/autofix/:id/report`   | Raw `WEBGUARD_FIX_REPORT.md` Markdown                                                      |
+| GET    | `/api/autofix/:id/download` | Streams the repaired `.zip` to the uploading user (`410` after `AUTOFIX_DOWNLOAD_TTL_MS`)  |
+
+### Auto-Fix configuration (`config/autofix.json` & `.env`)
+
+Defaults live in [`config/autofix.json`](config/autofix.json); environment variables override any field at runtime:
+
+| Variable / `config/autofix.json` key               | Default                                         | Purpose                                                      |
+| -------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------ |
+| `AUTOFIX_CONFIG_PATH`                              | `config/autofix.json`                           | Path to JSON config file                                     |
+| `AUTOFIX_LLM_ENABLED` / `llm.enabled`              | `true`                                          | Set `false` to run deterministic templates only              |
+| `AUTOFIX_LLM_MODEL` / `llm.model`                  | `qwen2.5-coder:7b`                              | Model tag/ID (`3b`, `7b`, `14b`, `32b`, or HF repo name)     |
+| `AUTOFIX_LLM_ENDPOINT` / `llm.endpointUrl`         | `http://localhost:11434/v1/chat/completions`    | OpenAI-compatible chat completions URL (Ollama or vLLM)      |
+| `AUTOFIX_LLM_API_KEY` / `llm.apiKey`               | unset                                           | Optional Bearer token for remote/authenticated vLLM servers  |
+| `AUTOFIX_LLM_TEMPERATURE` / `llm.temperature`      | `0.2`                                           | Low sampling temperature for deterministic code generation   |
+| `AUTOFIX_LLM_TIMEOUT_MS` / `llm.timeoutMs`         | `60000`                                         | Per-request HTTP timeout (ms)                                |
+| `AUTOFIX_MAX_RETRIES` / `llm.maxRetries`           | `2`                                             | Verification retry attempts (includes failure reason)        |
+| `AUTOFIX_MAX_UPLOAD_MB` / `limits.maxUploadMb`     | `512`                                           | Max `.zip` upload size for Auto-Fix (MB)                     |
+| `AUTOFIX_MAX_EXTRACTED_MB` / `limits.maxExtractedMb` | `2048`                                        | Max uncompressed archive size (MB)                           |
+| `AUTOFIX_MAX_EXTRACTED_FILES` / `limits.maxExtractedFiles` | `100000`                                | Max extracted files + directories                            |
+| `AUTOFIX_MAX_DIR_DEPTH` / `limits.maxDirectoryDepth` | `64`                                          | Max nested directory depth (zip-bomb guard)                  |
+| `AUTOFIX_DOWNLOAD_TTL_MS` / `limits.downloadTtlMs` | `21600000` (6 h)                                | Expiration window before repaired `.zip` files are deleted   |
 
 ## Configuration
 

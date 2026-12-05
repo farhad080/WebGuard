@@ -2,6 +2,27 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 
+// Node 25+/26 exposes an uninitialized `localStorage` global when `--localstorage-file` is unset.
+if (typeof window !== 'undefined' && typeof window.localStorage?.setItem !== 'function') {
+  const store = new Map<string, string>();
+  const storage: Storage = {
+    get length() {
+      return store.size;
+    },
+    clear: () => store.clear(),
+    getItem: (k) => store.get(String(k)) ?? null,
+    key: (i) => [...store.keys()][i] ?? null,
+    removeItem: (k) => {
+      store.delete(String(k));
+    },
+    setItem: (k, v) => {
+      store.set(String(k), String(v));
+    },
+  };
+  Object.defineProperty(window, 'localStorage', { configurable: true, writable: true, value: storage });
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: storage });
+}
+
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
@@ -40,4 +61,12 @@ if (!('ResizeObserver' in window)) {
     disconnect() {}
   }
   Object.defineProperty(window, 'ResizeObserver', { writable: true, value: ResizeObserverStub });
+}
+
+if (typeof HTMLInputElement !== 'undefined' && !('webkitdirectory' in HTMLInputElement.prototype)) {
+  Object.defineProperty(HTMLInputElement.prototype, 'webkitdirectory', {
+    configurable: true,
+    writable: true,
+    value: false,
+  });
 }

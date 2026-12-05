@@ -1,4 +1,6 @@
 import { Queue, QueueEvents, Worker, type Job } from 'bullmq';
+import { processFindingFixSession } from '../autofix/finding-fix.js';
+import { processAutoFixJob } from '../autofix/process-autofix.js';
 import { findChromium } from '../reports/render-pdf.js';
 import { generatePdfReport } from '../reports/report-service.js';
 import { config } from '../config.js';
@@ -35,6 +37,35 @@ export async function enqueueScan(scanId: string): Promise<void> {
     {
       jobId: scanId, // idempotent: one job per scan
       attempts: 1, // a failed scan stays failed; the user re-uploads
+      removeOnComplete: { count: 1000 },
+      removeOnFail: { count: 5000 },
+    },
+  );
+}
+
+const autoFixQueueJobId = (jobId: string) => `autofix-${jobId}`;
+const findingFixQueueJobId = (sessionId: string) => `finding-fix-${sessionId}`;
+
+export async function enqueueFindingFix(sessionId: string): Promise<void> {
+  await getScanQueue().add(
+    'finding-fix',
+    { scanId: sessionId },
+    {
+      jobId: findingFixQueueJobId(sessionId),
+      attempts: 1,
+      removeOnComplete: { count: 1000 },
+      removeOnFail: { count: 5000 },
+    },
+  );
+}
+
+export async function enqueueAutoFix(autoFixJobId: string): Promise<void> {
+  await getScanQueue().add(
+    'autofix',
+    { scanId: autoFixJobId },
+    {
+      jobId: autoFixQueueJobId(autoFixJobId),
+      attempts: 1,
       removeOnComplete: { count: 1000 },
       removeOnFail: { count: 5000 },
     },
@@ -96,13 +127,21 @@ export async function closeScanQueue(): Promise<void> {
   queue = undefined;
 }
 
-/** One worker process handles both scans and report PDFs (job names "scan" / "report-pdf"). */
+/** One worker process handles scans, Auto-Fix jobs, and report PDFs. */
 export function createScanWorker(concurrency = 2): Worker<ScanJobData> {
   return new Worker<ScanJobData>(
     config.scanQueueName,
     async (job) => {
       if (job.name === 'report-pdf') {
         await generatePdfReport(job.data.scanId);
+        return;
+      }
+      if (job.name === 'autofix') {
+        await processAutoFixJob(job.data.scanId);
+        return;
+      }
+      if (job.name === 'finding-fix') {
+        await processFindingFixSession(job.data.scanId);
         return;
       }
       await processScan(job.data.scanId);
@@ -114,6 +153,8 @@ export function createScanWorker(concurrency = 2): Worker<ScanJobData> {
     {
       connection: { ...redisConnection(), maxRetriesPerRequest: null },
       concurrency,
+      // Large 512 MB extractions and multi-finding local LLM runs can span several minutes.
+      lockDuration: 15 * 60_000,
     },
   );
 }

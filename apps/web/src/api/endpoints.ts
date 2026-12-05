@@ -1,5 +1,7 @@
 import type {
+  AutoFixJob,
   Finding,
+  FindingFixStatusResponse,
   OwaspCategory,
   Project,
   ProjectWithLastScan,
@@ -21,6 +23,12 @@ const enc = encodeURIComponent;
 export interface ServerLimits {
   maxUploadMb: number;
   maxUploadBytes: number;
+  maxExtractedMb?: number;
+  maxExtractedBytes?: number;
+  maxExtractedFiles?: number;
+  analysisMaxFileBytes?: number;
+  autoFixMaxUploadMb?: number;
+  autoFixMaxUploadBytes?: number;
 }
 
 export const api = {
@@ -62,6 +70,16 @@ export const api = {
     return apiJson<Finding[]>(`/api/scans/${enc(scanId)}/findings${qs ? `?${qs}` : ''}`);
   },
   getFinding: (id: string) => apiJson<Finding>(`/api/findings/${enc(id)}`),
+  getFindingFixStatus: (id: string) =>
+    apiJson<FindingFixStatusResponse>(`/api/findings/${enc(id)}/fix`),
+  startFindingFix: (id: string) =>
+    apiJson<FindingFixStatusResponse>(`/api/findings/${enc(id)}/fix`, { method: 'POST' }),
+  applyFindingFix: (id: string) =>
+    apiJson<FindingFixStatusResponse>(`/api/findings/${enc(id)}/fix/apply`, { method: 'POST' }),
+  cancelFindingFix: (id: string) =>
+    apiJson<FindingFixStatusResponse>(`/api/findings/${enc(id)}/fix/cancel`, { method: 'POST' }),
+  undoFindingFix: (id: string) =>
+    apiJson<FindingFixStatusResponse>(`/api/findings/${enc(id)}/fix/undo`, { method: 'POST' }),
   compareScans: (scanId: string, againstId: string) =>
     apiJson<ScanComparison>(`/api/scans/${enc(scanId)}/compare?against=${enc(againstId)}`),
   /** Project Overview statistics stored with the scan (partial for a failed scan). */
@@ -79,6 +97,17 @@ export const api = {
       const retry = Number(res.headers.get('Retry-After') ?? 10);
       throw new ApiError(202, `The PDF is still being generated. Try again in ${retry}s.`);
     }
+    return res.blob();
+  },
+
+  // auto-fix
+  listAutoFixJobs: (projectId?: string) =>
+    apiJson<AutoFixJob[]>(
+      `/api/autofix${projectId ? `?projectId=${enc(projectId)}` : ''}`,
+    ),
+  getAutoFixJob: (jobId: string) => apiJson<AutoFixJob>(`/api/autofix/${enc(jobId)}`),
+  downloadAutoFixZip: async (jobId: string): Promise<Blob> => {
+    const res = await apiFetch(`/api/autofix/${enc(jobId)}/download`);
     return res.blob();
   },
 };

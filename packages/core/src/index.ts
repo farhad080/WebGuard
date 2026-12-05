@@ -245,6 +245,8 @@ export interface Scan {
   createdAt: IsoDateString;
 }
 
+export type FindingStatus = 'open' | 'fixed';
+
 export interface Finding {
   id: string;
   scanId: string;
@@ -270,6 +272,8 @@ export interface Finding {
   cwe: string | null;
   /** Developer-ready fix (null only for rows written before the remediation engine). */
   remediation: Remediation | null;
+  /** Open vs. applied via per-finding Fix (optional so @webguard/analysis FindingDraft stays unchanged). */
+  status?: FindingStatus;
   createdAt: IsoDateString;
 }
 
@@ -537,4 +541,194 @@ export interface ScanStatsResponse {
   stats: ProjectStats | null;
   /** The failure reason of a failed scan. */
   error: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Auto-Fix (POST /api/autofix, GET /api/autofix/:id, GET /api/autofix/:id/download)
+// ---------------------------------------------------------------------------
+
+export type AutoFixStatus =
+  | 'queued'
+  | 'scanning'
+  | 'fixing'
+  | 'verifying'
+  | 'completed'
+  | 'llm_unavailable'
+  | 'failed';
+
+/** Normalized scanner finding structure fed into the Auto-Fix pipeline. */
+export interface NormalizedAutoFixFinding {
+  id: string;
+  file: string;
+  line: number;
+  lineEnd: number;
+  vuln_type: string;
+  cwe: string | null;
+  owaspCategory: OwaspCategory;
+  severity: Severity;
+  explanation: string;
+  fixSuggestion: string;
+  snippet: string;
+  evidence: string[];
+}
+
+export type AutoFixOutcome =
+  | 'fixed'
+  | 'failed_verification'
+  | 'llm_unavailable'
+  | 'needs_manual_fix';
+
+export type AutoFixMethod = 'deterministic-template' | 'llm' | 'none';
+
+export interface AutoFixAddedDependency {
+  name: string;
+  version: string;
+  manifest: string;
+  installCommand: string;
+}
+
+export interface AutoFixItemResult {
+  finding: NormalizedAutoFixFinding;
+  outcome: AutoFixOutcome;
+  method: AutoFixMethod;
+  attempts: number;
+  /** True when the developer still needs to fix this finding manually. */
+  needsManualFix: boolean;
+  /** Unified diff (`--- a/file` / `+++ b/file`) when fixed and verified. */
+  diff?: string;
+  beforeSnippet?: string;
+  afterSnippet?: string;
+  /** Failure reasons from syntax check or WebGuard re-scan across attempts. */
+  failureReasons?: string[];
+  /** Suggested manual remediation steps when not auto-fixed. */
+  suggestedRemediation?: string;
+}
+
+export interface AutoFixSummary {
+  model: string;
+  endpointUrl: string;
+  llmAvailable: boolean;
+  llmUnavailableReason?: string;
+  filesExtracted: number;
+  totalFindings: number;
+  fixedCount: number;
+  failedVerificationCount: number;
+  notAttemptedLlmCount: number;
+  needsManualCount: number;
+  /** Environment variables introduced by secret fixes (written to `.env.example` with empty values). */
+  requiredEnvVars?: string[];
+  /** Dependencies added to project manifests (`package.json`, `composer.json`, `requirements.txt`). */
+  addedDependencies?: AutoFixAddedDependency[];
+  /** Install commands the developer must run before starting the repaired project (e.g. `npm install`). */
+  installCommands?: string[];
+  items: AutoFixItemResult[];
+  disclaimer: string;
+}
+
+export interface AutoFixJob {
+  id: string;
+  userId: string;
+  projectId: string | null;
+  originalFilename: string;
+  status: AutoFixStatus;
+  progressFixed: number;
+  progressTotal: number;
+  currentFile: string | null;
+  summary: AutoFixSummary | null;
+  reportMarkdown: string | null;
+  downloadAvailable: boolean;
+  expiresAt: IsoDateString | null;
+  error: string | null;
+  startedAt: IsoDateString | null;
+  finishedAt: IsoDateString | null;
+  createdAt: IsoDateString;
+}
+
+// ---------------------------------------------------------------------------
+// Per-Finding Fix (GET/POST /api/findings/:id/fix, /apply, /cancel, /undo)
+// ---------------------------------------------------------------------------
+
+export type FindingFixState =
+  | 'idle'
+  | 'fixing'
+  | 'preview'
+  | 'applied'
+  | 'failed'
+  | 'manual_fix_needed'
+  | 'llm_unavailable'
+  | 'unavailable';
+
+export type FindingFixResultStatus =
+  | 'idle'
+  | 'fixing'
+  | 'preview'
+  | 'applied'
+  | 'failed'
+  | 'manual'
+  | 'llm_unavailable'
+  | 'unavailable';
+
+export interface FindingFixHunkLine {
+  type: 'context' | 'add' | 'del';
+  text: string;
+  oldLine?: number;
+  newLine?: number;
+}
+
+export interface FindingFixHunk {
+  oldStart: number;
+  oldCount: number;
+  newStart: number;
+  newCount: number;
+  lines: FindingFixHunkLine[];
+}
+
+export interface FindingFixSideEffectItem {
+  file: string;
+  description: string;
+}
+
+export interface FindingFixVerification {
+  syntaxOk: boolean;
+  targetFindingGone: boolean;
+  newFindings: number;
+}
+
+export interface FindingFixSideEffects {
+  requiredEnvVars?: string[];
+  addedDependencies?: AutoFixAddedDependency[];
+  installCommands?: string[];
+}
+
+export interface FindingFixStatusResponse {
+  /** Primary result status for the code viewer contract (`manual` when manual work is required). */
+  status: FindingFixResultStatus;
+  /** Human-readable reason on `failed`, `manual`, `llm_unavailable`, or `unavailable`. */
+  reason?: string;
+  /** Project-relative file path (e.g. `"server.js"`). */
+  file: string;
+  /** Full original file lines (with secret values redacted as `"pa…[redacted, N chars]"`). */
+  originalLines: string[];
+  /** Full fixed file lines when verified (`preview` or `applied`); empty otherwise. */
+  fixedLines: string[];
+  /** Unified diff hunks computed on the server via `diff.structuredPatch`. */
+  hunks: FindingFixHunk[];
+  /** Side effects written on Apply (e.g. `.env.example` env vars, `package.json` dependencies). */
+  sideEffects: FindingFixSideEffectItem[];
+  /** Syntax and single-file WebGuard re-scan verification result. */
+  verification: FindingFixVerification;
+
+  findingId: string;
+  findingStatus: FindingStatus;
+  state: FindingFixState;
+  sourceAvailable: boolean;
+  unavailableReason?: string;
+  sessionId?: string;
+  method?: AutoFixMethod;
+  /** Unified diff string (with secrets redacted). */
+  diff?: string;
+  sideEffectsDetail?: FindingFixSideEffects;
+  /** Alias of `reason` for status displays. */
+  message?: string;
+  canUndo: boolean;
 }

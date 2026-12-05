@@ -166,6 +166,7 @@ export async function readScanFile(scan: Scan, rawPath: unknown): Promise<ScanFi
     where: {
       scanId: scan.id,
       filePath,
+      status: 'open',
       OR: [{ detectorId: SECRETS_DETECTOR }, { contributingDetectors: { has: SECRETS_DETECTOR } }],
     },
     select: { lineStart: true, lineEnd: true, snippet: true },
