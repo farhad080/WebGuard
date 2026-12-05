@@ -3,6 +3,8 @@ import type { Project } from '@prisma/client';
 import type { ProjectWithLastScan, ScanSummary } from '@webguard/core';
 import { Router } from 'express';
 import { authMiddleware } from '../auth/middleware.js';
+import { createQueuedAutoFixJob } from '../autofix/create-autofix.js';
+import { config } from '../config.js';
 import { prisma } from '../db.js';
 import { asyncHandler } from '../middleware/async-handler.js';
 import { createQueuedScan } from '../scans/create-scan.js';
@@ -10,7 +12,7 @@ import { getStorage, storageKeys } from '../scans/storage.js';
 import { zipUpload } from '../scans/upload.js';
 import { findOwnedProject, parseId } from './ownership.js';
 import { projectBodySchema } from './schemas.js';
-import { toProject, toScan } from './serializers.js';
+import { toAutoFixJob, toProject, toScan } from './serializers.js';
 
 export const projectsRouter = Router();
 projectsRouter.use(authMiddleware);
@@ -111,6 +113,9 @@ projectsRouter.delete(
     const scans = owned
       ? await prisma.scan.findMany({ where: { projectId: owned.id }, select: { id: true } })
       : [];
+    const autoFixes = owned
+      ? await prisma.autoFixJob.findMany({ where: { projectId: owned.id }, select: { id: true } })
+      : [];
     const { count } = owned
       ? await prisma.project.deleteMany({ where: { id: owned.id, userId: req.user!.id } })
       : { count: 0 };
@@ -121,13 +126,20 @@ projectsRouter.delete(
     // Rows cascade in the database; the stored files (upload, extracted tree, reports) are
     // removed here so nothing of a deleted project stays on disk.
     const storage = getStorage();
-    await Promise.all(
-      scans.map((s) =>
+    await Promise.all([
+      ...scans.map((s) =>
         storage
           .deletePrefix(storageKeys.scanRoot(s.id))
           .catch((err) => console.error(`[projects] could not delete files of scan ${s.id}`, err)),
       ),
-    );
+      ...autoFixes.map((j) =>
+        storage
+          .deletePrefix(storageKeys.autoFixRoot(j.id))
+          .catch((err) =>
+            console.error(`[projects] could not delete files of autofix ${j.id}`, err),
+          ),
+      ),
+    ]);
     res.status(204).end();
   }),
 );
@@ -172,5 +184,35 @@ projectsRouter.get(
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
     res.json(scans.map(toScan));
+  }),
+);
+
+projectsRouter.post(
+  '/:id/autofix',
+  asyncHandler(async (req, res, next) => {
+    const id = parseId(req.params.id);
+    const project = id && (await findOwnedProject(req.user!.id, id));
+    if (!project) {
+      res.status(404).json(notFound);
+      return;
+    }
+    res.locals.project = project;
+    next();
+  }),
+  (req, res, next) => zipUpload({ maxUploadMb: config.autoFix.maxUploadMb })(req, res, next),
+  asyncHandler(async (req, res) => {
+    const project = res.locals.project as Project;
+    const file = req.file!;
+    try {
+      const job = await createQueuedAutoFixJob({
+        userId: req.user!.id,
+        projectId: project.id,
+        originalFilename: file.originalname,
+        zipFilePath: file.path,
+      });
+      res.status(201).json(toAutoFixJob(job));
+    } finally {
+      await unlink(file.path).catch(() => undefined);
+    }
   }),
 );

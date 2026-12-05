@@ -1,0 +1,19 @@
+{
+  "llm": {
+    "enabled": true,
+    "model": "qwen2.5-coder:7b",
+    "endpointUrl": "http://localhost:11434/v1/chat/completions",
+    "temperature": 0.2,
+    "timeoutMs": 60000,
+    "maxRetries": 2,
+    "contextLines": 10
+  },
+  "limits": {
+    "maxUploadMb": 512,
+    "maxExtractedMb": 2048,
+    "maxExtractedFiles": 100000,
+    "maxDirectoryDepth": 64,
+    "maxCompressionRatio": 200,
+    "downloadTtlMs": 21600000
+  }
+}

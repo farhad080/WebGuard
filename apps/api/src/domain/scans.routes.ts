@@ -53,7 +53,8 @@ scansRouter.get(
     }
     const { severity, owaspCategory, minConfidence } = parsed.data;
 
-    const where: Prisma.FindingWhereInput = { scanId: scan.id };
+    const where: Prisma.FindingWhereInput = { scanId: scan.id, status: 'open' };
+    if (req.query.includeFixed === 'true') delete where.status;
     if (severity) where.severity = { in: severity };
     if (owaspCategory) where.owaspCategory = owaspCategory;
     if (minConfidence !== undefined) where.confidence = { gte: minConfidence };
@@ -148,7 +149,7 @@ scansRouter.get(
 
     const [current, baseline] = await Promise.all(
       [scan.id, against.id].map(async (scanId) =>
-        (await prisma.finding.findMany({ where: { scanId } })).map(toFinding),
+        (await prisma.finding.findMany({ where: { scanId, status: 'open' } })).map(toFinding),
       ),
     );
     const diff = diffFindings(baseline!, current!);

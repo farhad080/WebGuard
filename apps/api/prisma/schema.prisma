@@ -8,12 +8,14 @@ datasource db {
 }
 
 model User {
-  id           String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  email        String               @unique
-  passwordHash String               @map("password_hash")
-  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
-  projects     Project[]
-  resetTokens  PasswordResetToken[]
+  id                 String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email              String               @unique
+  passwordHash       String               @map("password_hash")
+  createdAt          DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  projects           Project[]
+  resetTokens        PasswordResetToken[]
+  autoFixJobs        AutoFixJob[]
+  findingFixSessions FindingFixSession[]
 
   @@map("users")
 }
@@ -33,12 +35,14 @@ model PasswordResetToken {
 }
 
 model Project {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId    String   @map("user_id") @db.Uuid
-  name      String
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  scans     Scan[]
+  id                 String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId             String              @map("user_id") @db.Uuid
+  name               String
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scans              Scan[]
+  autoFixJobs        AutoFixJob[]
+  findingFixSessions FindingFixSession[]
 
   @@index([userId])
   @@map("projects")
@@ -66,6 +70,7 @@ model Scan {
   project     Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
   findings    Finding[]
   artifacts   Artifact[]
+  fixSessions FindingFixSession[]
 
   @@index([projectId])
   @@map("scans")
@@ -82,30 +87,39 @@ enum Severity {
   @@map("severity")
 }
 
+enum FindingStatus {
+  open
+  fixed
+
+  @@map("finding_status")
+}
+
 model Finding {
-  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  scanId                String   @map("scan_id") @db.Uuid
-  detectorId            String   @map("detector_id")
-  owaspCategory         String   @map("owasp_category")
+  id                    String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  scanId                String              @map("scan_id") @db.Uuid
+  detectorId            String              @map("detector_id")
+  owaspCategory         String              @map("owasp_category")
   severity              Severity
   /// 0–1, enforced by a CHECK constraint in the migration.
-  confidence            Float    @db.Real
-  filePath              String   @map("file_path")
-  lineStart             Int      @map("line_start")
-  lineEnd               Int      @map("line_end")
+  confidence            Float               @db.Real
+  filePath              String              @map("file_path")
+  lineStart             Int                 @map("line_start")
+  lineEnd               Int                 @map("line_end")
   snippet               String
   explanation           String
-  fixSuggestion         String   @map("fix_suggestion")
+  fixSuggestion         String              @map("fix_suggestion")
   /// All detectors that reported this issue (correlated findings have more than one).
-  contributingDetectors String[] @default([]) @map("contributing_detectors")
+  contributingDetectors String[]            @default([]) @map("contributing_detectors")
   /// Short reasons from each contributing detector.
-  evidence              String[] @default([])
+  evidence              String[]            @default([])
   /// Weakness id of the primary finding, e.g. "CWE-89".
   cwe                   String?
   /// Full remediation (why, impact, steps, secure example, references) from the remediation engine.
-  remediationJson       Json?    @map("remediation_json")
-  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  scan                  Scan     @relation(fields: [scanId], references: [id], onDelete: Cascade)
+  remediationJson       Json?               @map("remediation_json")
+  status                FindingStatus       @default(open)
+  createdAt             DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  scan                  Scan                @relation(fields: [scanId], references: [id], onDelete: Cascade)
+  fixSessions           FindingFixSession[]
 
   // Leading scan_id column also serves as the foreign-key index.
   @@index([scanId, severity])
@@ -130,4 +144,81 @@ model Artifact {
 
   @@index([scanId])
   @@map("artifacts")
+}
+
+enum AutoFixStatus {
+  queued
+  scanning
+  fixing
+  verifying
+  completed
+  llm_unavailable
+  failed
+
+  @@map("auto_fix_status")
+}
+
+model AutoFixJob {
+  id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId           String        @map("user_id") @db.Uuid
+  projectId        String?       @map("project_id") @db.Uuid
+  originalFilename String        @map("original_filename")
+  status           AutoFixStatus @default(queued)
+  progressFixed    Int           @default(0) @map("progress_fixed")
+  progressTotal    Int           @default(0) @map("progress_total")
+  currentFile      String?       @map("current_file")
+  summaryJson      Json?         @map("summary_json")
+  reportMarkdown   String?       @map("report_markdown")
+  fixedZipKey      String?       @map("fixed_zip_key")
+  expiresAt        DateTime?     @map("expires_at") @db.Timestamptz(6)
+  error            String?
+  startedAt        DateTime?     @map("started_at") @db.Timestamptz(6)
+  finishedAt       DateTime?     @map("finished_at") @db.Timestamptz(6)
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project          Project?      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([projectId])
+  @@index([expiresAt])
+  @@map("auto_fix_jobs")
+}
+
+enum FindingFixSessionStatus {
+  fixing
+  preview
+  applied
+  undone
+  failed
+  manual_fix_needed
+  llm_unavailable
+
+  @@map("finding_fix_session_status")
+}
+
+model FindingFixSession {
+  id                  String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  findingId           String                  @map("finding_id") @db.Uuid
+  scanId              String                  @map("scan_id") @db.Uuid
+  projectId           String                  @map("project_id") @db.Uuid
+  userId              String                  @map("user_id") @db.Uuid
+  status              FindingFixSessionStatus @default(fixing)
+  method              String?
+  diff                String?
+  patchedContent      String?                 @map("patched_content")
+  originalContentHash String?                 @map("original_content_hash")
+  sideEffectsJson     Json?                   @map("side_effects_json")
+  backupKey           String?                 @map("backup_key")
+  snapshotJson        Json?                   @map("snapshot_json")
+  error               String?
+  createdAt           DateTime                @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  finding             Finding                 @relation(fields: [findingId], references: [id], onDelete: Cascade)
+  scan                Scan                    @relation(fields: [scanId], references: [id], onDelete: Cascade)
+  project             Project                 @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user                User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([findingId, createdAt])
+  @@index([projectId, status])
+  @@map("finding_fix_sessions")
 }

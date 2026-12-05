@@ -1,0 +1,3129 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WebGuard Detection Methods Reference</title>
+    <style>
+      :root {
+        --bg: #ffffff;
+        --fg: #1f2328;
+        --muted: #59636e;
+        --border: #d0d7de;
+        --surface: #f6f8fa;
+        --accent: #0969da;
+        --code-bg: #f6f8fa;
+        --tok-kw: #cf222e;
+        --tok-str: #0a3069;
+        --tok-com: #6e7781;
+        --tok-num: #0550ae;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family:
+          -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        color: var(--fg);
+        background: var(--bg);
+        line-height: 1.6;
+      }
+      .container {
+        max-width: 1020px;
+        margin: 0 auto;
+        padding: 32px 24px 64px;
+      }
+      .report-banner {
+        border-bottom: 2px solid var(--border);
+        padding-bottom: 12px;
+        margin-bottom: 24px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      .badge {
+        display: inline-block;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 2px 10px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      h1,
+      h2,
+      h3,
+      h4 {
+        color: var(--fg);
+        margin-top: 1.5em;
+        margin-bottom: 0.5em;
+        line-height: 1.25;
+        page-break-after: avoid;
+      }
+      h1 {
+        font-size: 2rem;
+        margin-top: 0;
+      }
+      h2 {
+        font-size: 1.45rem;
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 6px;
+      }
+      h3 {
+        font-size: 1.15rem;
+      }
+      h4 {
+        font-size: 1rem;
+        color: var(--accent);
+      }
+      a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.88em;
+        background: var(--surface);
+        padding: 1px 5px;
+        border-radius: 4px;
+      }
+      pre.code-block {
+        background: var(--code-bg);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 12px 14px;
+        overflow-x: auto;
+        font-size: 12.5px;
+        line-height: 1.45;
+        page-break-inside: avoid;
+      }
+      pre.code-block code {
+        background: transparent;
+        padding: 0;
+        font-size: inherit;
+      }
+      .tok-kw {
+        color: var(--tok-kw);
+        font-weight: 600;
+      }
+      .tok-str {
+        color: var(--tok-str);
+      }
+      .tok-com {
+        color: var(--tok-com);
+        font-style: italic;
+      }
+      .tok-num {
+        color: var(--tok-num);
+      }
+      blockquote {
+        margin: 16px 0;
+        padding: 8px 16px;
+        border-left: 4px solid var(--accent);
+        background: var(--surface);
+        color: var(--muted);
+      }
+      .table-wrap {
+        overflow-x: auto;
+        margin: 14px 0;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13.5px;
+      }
+      th,
+      td {
+        border: 1px solid var(--border);
+        padding: 7px 10px;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        background: var(--surface);
+        font-weight: 600;
+      }
+      hr {
+        border: 0;
+        border-top: 1px solid var(--border);
+        margin: 28px 0;
+      }
+      @media print {
+        body {
+          font-size: 11pt;
+        }
+        .container {
+          max-width: 100%;
+          padding: 0;
+        }
+        pre.code-block {
+          white-space: pre-wrap;
+          word-break: break-word;
+        }
+        a {
+          color: #000;
+          text-decoration: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="report-banner">
+        <span class="badge">WebGuard Static Analysis Reference</span>
+        <span class="badge">13 Detectors &middot; 42 Patterns &middot; 2026-12-03</span>
+      </div>
+      <h1 id="webguard-security-scanner-detection-methods-reference">
+        WebGuard Security Scanner — Detection Methods Reference
+      </h1>
+      <p>
+        <strong>Generated:</strong> 2026-12-03 | <strong>Scanner Package:</strong>
+        <code>@webguard/analysis</code> | <strong>Registered Detectors:</strong> 13 |
+        <strong>Documented Pattern Rules:</strong> 42 (6 shared + 36 detector-specific)
+      </p>
+      <blockquote>
+        <p>
+          This report documents the exact detection rules, regular expressions, AST visitors, taint
+          flows, and configuration checks implemented in <code>@webguard/analysis</code>. It
+          describes what WebGuard currently checks and its known static-analysis boundaries—no
+          static scanner finds all vulnerabilities.
+        </p>
+      </blockquote>
+      <h2 id="detection-styles">Detection Styles Used by WebGuard</h2>
+      <p>
+        WebGuard combines three overarching static-analysis styles, executed across five internal
+        <code>DetectionEngine</code> stages (<code>pattern</code> → <code>ast</code> →
+        <code>dataflow</code> → <code>dependency</code> → <code>config</code>):
+      </p>
+      <ol>
+        <li>
+          **Pattern / Regex Matching (<code>pattern</code>)** — Line and source-text regular
+          expressions, high-entropy string scoring, and vendor token prefixes (e.g. hardcoded
+          secrets, <code>TODO</code>/<code>FIXME</code> comments, and multi-language fallback rules
+          for Python, PHP, Java, Ruby, Go, C#, and HTML templates).
+        </li>
+        <li>
+          **AST / Structural &amp; Taint Dataflow Checks (<code>ast</code>, <code>dataflow</code>)**
+          — JavaScript/TypeScript files are parsed with <code>@babel/parser</code> into a normalized
+          AST, tagged with source and sink markers (<code>tagFile()</code>), and traced
+          intra-procedurally with <code>traceTaint()</code> so user input flowing into SQL, NoSQL,
+          SSTI/eval, XSS, or ORM sinks is flagged while sanitized or parameterized flows are
+          ignored.
+        </li>
+        <li>
+          **Dependency, Route-Model &amp; Configuration Checks (<code>dependency</code>,
+          <code>config</code>)** — Manifest/lockfile parsing against an offline advisory &amp; EOL
+          snapshot (<code>ADVISORY_SNAPSHOT</code>, <code>EOL_RULES</code>), Express/NestJS route
+          &amp; middleware table analysis (<code>buildRouteTable()</code>), and
+          infrastructure/sensitive-file checks (<code>.env</code>, <code>.gitignore</code>,
+          Dockerfile, Docker Compose, Terraform).
+        </li>
+      </ol>
+      <h2 id="toc">Table of Contents</h2>
+      <ul>
+        <li><a href="#detection-styles">Detection Styles Used by WebGuard</a></li>
+        <li><a href="#summary-table">Summary Table</a></li>
+        <li><a href="#shared-foundations">Shared Detection Foundations</a></li>
+        <li>
+          [<code>example-todo-comment</code> — Security TODO left in code](#example-todo-comment)
+        </li>
+        <li>[<code>A1-sql-injection</code> — SQL injection](#a1-sql-injection)</li>
+        <li>[<code>A2-nosql-injection</code> — NoSQL injection](#a2-nosql-injection)</li>
+        <li>[<code>A3-ssti</code> — Server-side template injection / code evaluation](#a3-ssti)</li>
+        <li>[<code>A4-xss</code> — Cross-site scripting (XSS)](#a4-xss)</li>
+        <li>[<code>A5-hardcoded-secrets</code> — Hard-coded secret](#a5-hardcoded-secrets)</li>
+        <li>[<code>A6-weak-crypto</code> — Weak cryptography](#a6-weak-crypto)</li>
+        <li>
+          [<code>A8-broken-access-control</code> — Broken access control / IDOR
+          (candidate)](#a8-access-control)
+        </li>
+        <li>
+          [<code>A9-mass-assignment</code> — Mass assignment / over-selection](#a9-mass-assignment)
+        </li>
+        <li>[<code>A10-missing-csrf</code> — Missing CSRF protection](#a10-missing-csrf)</li>
+        <li>
+          [<code>A7-sensitive-file-exposure</code> — Sensitive or backup file
+          exposure](#a7-sensitive-file-exposure)
+        </li>
+        <li>
+          [<code>A11-vulnerable-deps</code> — Vulnerable or typosquatted
+          dependency](#a11-vulnerable-deps)
+        </li>
+        <li>
+          [<code>A12-security-misconfig</code> — Security misconfiguration](#a12-security-misconfig)
+        </li>
+        <li><a href="#end-to-end">How Detection Works End to End</a></li>
+        <li><a href="#glossary">Glossary of Regex and AST Terms</a></li>
+      </ul>
+      <h2 id="summary-table">Summary Table</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Rule ID</th>
+              <th>Vulnerability Name</th>
+              <th>OWASP Category</th>
+              <th>CWE</th>
+              <th>Severity</th>
+              <th>Patterns</th>
+              <th>Implementation File</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>[<code>example-todo-comment</code>](#example-todo-comment)</td>
+              <td>Security TODO left in code</td>
+              <td>undefined</td>
+              <td>CWE-546 (Suspicious Comment)</td>
+              <td><code>info</code></td>
+              <td>1</td>
+              <td>
+                <code>packages/analysis/src/detection/detectors/example-todo-comment.ts</code>
+              </td>
+            </tr>
+            <tr>
+              <td>[<code>A1-sql-injection</code>](#a1-sql-injection)</td>
+              <td>SQL injection</td>
+              <td>undefined</td>
+              <td>CWE-89 (Improper Neutralization of Special Elements used in an SQL Command)</td>
+              <td>
+                <code>critical</code> (direct HTTP input to SQL sink) /
+                <code>high</code> (indirect/other flows)
+              </td>
+              <td>3</td>
+              <td><code>packages/analysis/src/detection/detectors/a1-sql-injection.ts</code></td>
+            </tr>
+            <tr>
+              <td>[<code>A2-nosql-injection</code>](#a2-nosql-injection)</td>
+              <td>NoSQL injection</td>
+              <td>undefined</td>
+              <td>CWE-943 (Improper Neutralization of Special Elements in Data Query Logic)</td>
+              <td><code>critical</code> / <code>high</code></td>
+              <td>3</td>
+              <td><code>packages/analysis/src/detection/detectors/a2-nosql-injection.ts</code></td>
+            </tr>
+            <tr>
+              <td>[<code>A3-ssti</code>](#a3-ssti)</td>
+              <td>Server-side template injection / code evaluation</td>
+              <td>undefined</td>
+              <td>CWE-94 (Improper Control of Generation of Code)</td>
+              <td><code>critical</code> / <code>high</code></td>
+              <td>3</td>
+              <td><code>packages/analysis/src/detection/detectors/a3-ssti.ts</code></td>
+            </tr>
+            <tr>
+              <td>[<code>A4-xss</code>](#a4-xss)</td>
+              <td>Cross-site scripting (XSS)</td>
+              <td>undefined</td>
+              <td>CWE-79 (Improper Neutralization of Input During Web Page Generation)</td>
+              <td><code>high</code> (DOM XSS, Reflected XSS, Stored XSS)</td>
+              <td>5</td>
+              <td><code>packages/analysis/src/detection/detectors/a4-xss.ts</code></td>
+            </tr>
+            <tr>
+              <td>[<code>A5-hardcoded-secrets</code>](#a5-hardcoded-secrets)</td>
+              <td>Hard-coded secret</td>
+              <td>undefined</td>
+              <td>CWE-798 (Use of Hard-coded Credentials)</td>
+              <td>
+                <code>critical</code> (in client-side/browser code) /
+                <code>high</code> (server-side)
+              </td>
+              <td>5</td>
+              <td>
+                <code>packages/analysis/src/detection/detectors/a5-hardcoded-secrets.ts</code>
+              </td>
+            </tr>
+            <tr>
+              <td>[<code>A6-weak-crypto</code>](#a6-weak-crypto)</td>
+              <td>Weak cryptography</td>
+              <td>undefined</td>
+              <td>
+                CWE-327 (Broken Crypto), CWE-916 (Insufficient Effort Password Hash), CWE-261 (Weak
+                Encoding for Password)
+              </td>
+              <td>
+                <code>high</code> (password hashing / weak cipher) / <code>medium</code> (broken
+                hash) / <code>low</code>
+              </td>
+              <td>3</td>
+              <td><code>packages/analysis/src/detection/detectors/a6-weak-crypto.ts</code></td>
+            </tr>
+            <tr>
+              <td>[<code>A8-broken-access-control</code>](#a8-access-control)</td>
+              <td>Broken access control / IDOR (candidate)</td>
+              <td>undefined</td>
+              <td>
+                CWE-862 (Missing Authorization), CWE-639 (Authorization Bypass Through
+                User-Controlled Key / IDOR)
+              </td>
+              <td><code>high</code></td>
+              <td>2</td>
+              <td><code>packages/analysis/src/detection/detectors/a8-access-control.ts</code></td>
+            </tr>
+            <tr>
+              <td>[<code>A9-mass-assignment</code>](#a9-mass-assignment)</td>
+              <td>Mass assignment / over-selection</td>
+              <td>undefined</td>
+              <td>
+                CWE-915 (Improperly Controlled Modification of Dynamically-Determined Object
+                Attributes), CWE-213
+              </td>
+              <td><code>high</code></td>
+              <td>2</td>
+              <td><code>packages/analysis/src/detection/detectors/a9-mass-assignment.ts</code></td>
+            </tr>
+            <tr>
+              <td>[<code>A10-missing-csrf</code>](#a10-missing-csrf)</td>
+              <td>Missing CSRF protection</td>
+              <td>undefined</td>
+              <td>CWE-352 (Cross-Site Request Forgery)</td>
+              <td><code>medium</code></td>
+              <td>1</td>
+              <td><code>packages/analysis/src/detection/detectors/a10-missing-csrf.ts</code></td>
+            </tr>
+            <tr>
+              <td>[<code>A7-sensitive-file-exposure</code>](#a7-sensitive-file-exposure)</td>
+              <td>Sensitive or backup file exposure</td>
+              <td>undefined</td>
+              <td>
+                CWE-538 (Insertion of Sensitive Info into Externally-Accessible File), CWE-548
+                (Directory Listing), CWE-22 (Path Traversal), CWE-359 (Exposure of Private Personal
+                Info)
+              </td>
+              <td><code>high</code> / <code>medium</code></td>
+              <td>2</td>
+              <td>
+                <code>packages/analysis/src/detection/detectors/a7-sensitive-file-exposure.ts</code>
+              </td>
+            </tr>
+            <tr>
+              <td>[<code>A11-vulnerable-deps</code>](#a11-vulnerable-deps)</td>
+              <td>Vulnerable or typosquatted dependency</td>
+              <td>undefined</td>
+              <td>
+                CWE-1395 (Dependency on Vulnerable Third-Party Component), CWE-1104 (Unmaintained
+                Third-Party Components), CWE-1357 (Reliance on Insufficiently Trustworthy Component)
+              </td>
+              <td>
+                <code>critical</code> / <code>high</code> / <code>medium</code> / <code>low</code>
+              </td>
+              <td>2</td>
+              <td><code>packages/analysis/src/detection/detectors/a11-vulnerable-deps.ts</code></td>
+            </tr>
+            <tr>
+              <td>[<code>A12-security-misconfig</code>](#a12-security-misconfig)</td>
+              <td>Security misconfiguration</td>
+              <td>undefined</td>
+              <td>
+                CWE-16 (Configuration), CWE-209 (Error Message Info Exposure), CWE-693 (Protection
+                Mechanism Failure), CWE-548 (Directory Listing), CWE-912 (Hidden Functionality),
+                CWE-1059 (Insufficient Technical Documentation)
+              </td>
+              <td><code>high</code> / <code>medium</code> / <code>low</code></td>
+              <td>4</td>
+              <td>
+                <code>packages/analysis/src/detection/detectors/a12-security-misconfig.ts</code>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <h2 id="shared-foundations">Shared Detection Foundations</h2>
+      <p>
+        These shared AST, taint, route-table, and profiler rules run before or alongside individual
+        detectors and supply the tags and models that detectors query.
+      </p>
+      <h4 id="found-1-http-input-user-profile-ast-taint-sources-httpinput-userprofile">
+        FOUND-1: HTTP Input &amp; User Profile AST Taint Sources (<code>HTTP_INPUT</code>,
+        <code>USER_PROFILE</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/ast/tagging.ts</code>](../packages/analysis/src/ast/tagging.ts#L12-L15)
+        (lines 12–15)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> HTTP_INPUT =
+  /^(req|request|ctx\.request|ctx)\.(body|query|params|headers|cookies|signedCookies|files?|rawBody|url|originalUrl|path|hostname|ip)(\.|$)/;
+
+<span class="tok-kw">const</span> USER_PROFILE =</code></pre>
+      <p><strong>Pattern Breakdown:</strong></p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Piece / Token</th>
+              <th>What It Matches</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>`(^\</td>
+              <td>\.)(req\</td>
+              <td>request\</td>
+              <td>ctx\.request)\.`</td>
+              <td>
+                Matches request objects such as <code>req.</code>, <code>request.</code>,
+                <code>ctx.request.</code>, or <code>this.req.</code>.
+              </td>
+            </tr>
+            <tr>
+              <td>`(body\</td>
+              <td>query\</td>
+              <td>params\</td>
+              <td>headers\</td>
+              <td>cookies)\b`</td>
+              <td>Matches the standard Express/Koa/Fastify user-controlled request bags.</td>
+            </tr>
+            <tr>
+              <td>`(^\</td>
+              <td>\.)(req\</td>
+              <td>request)\.(get\</td>
+              <td>header\</td>
+              <td>param)$`</td>
+              <td>
+                Matches helper accessors like <code>req.get(...)</code> or
+                <code>req.header(...)</code>.
+              </td>
+            </tr>
+            <tr>
+              <td>`(^\</td>
+              <td>\.)ctx\.(query\</td>
+              <td>params\</td>
+              <td>request\.body)\b`</td>
+              <td>Matches Koa context input properties.</td>
+            </tr>
+            <tr>
+              <td>`^cookies\.(get\</td>
+              <td>getAll)$`</td>
+              <td>
+                Matches Next.js <code>cookies().get(...)</code> / <code>cookies().getAll()</code>.
+              </td>
+            </tr>
+            <tr>
+              <td><code>USER_PROFILE</code></td>
+              <td>
+                Matches <code>user.*</code>, <code>currentUser.*</code>,
+                <code>loggedInUser.*</code>, <code>authUser.*</code>, <code>profile.*</code>,
+                <code>account.*</code>, <code>member.*</code>, <code>customer.*</code> profile
+                fields for stored-XSS second-order sources.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>Why this pattern is used:</strong> Before any dataflow detector runs,
+        <code>tagFile()</code> walks every JS/TS AST and tags expressions matching
+        <code>HTTP_INPUT</code> as <code>source:http-input</code> and <code>USER_PROFILE</code> as
+        <code>source:user-profile</code>. Detectors query these tags instead of duplicating
+        request-shape logic.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">const</span> id = req.query.id; <span class="tok-com">// tagged source:http-input</span></code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">const</span> id = Number(req.params.id); <span class="tok-com">// Number() is treated as a numeric sanitizer by traceTaint</span></code></pre>
+      <p>
+        <strong>Known limitations:</strong> Only applies to JS/TS files parsed by Babel; custom
+        wrapper functions (e.g. <code>getInput()</code>) are not automatically tagged unless they
+        read <code>req.*</code> directly.
+      </p>
+      <h4 id="found-2-dynamically-assembled-client-url-source-pattern-clienturl">
+        FOUND-2: Dynamically Assembled Client URL Source Pattern (<code>CLIENT_URL</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/ast/tagging.ts</code>](../packages/analysis/src/ast/tagging.ts#L18-L27)
+        (lines 18–27)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> CLIENT_URL = <span class="tok-kw">new</span> RegExp(
+  [
+    <span class="tok-com">// location.search / window.location.hash / document.location.href ...</span>
+    String.raw<span class="tok-str">`(^|\.)location\.(search|hash|href|pathname)$`</span>,
+    String.raw<span class="tok-str">`^(window\.|document\.)?(document\.)?(URL|documentURI|referrer|baseURI)$`</span>,
+    String.raw<span class="tok-str">`^window\.name$`</span>,
+    <span class="tok-com">// Angular ActivatedRoute: this.route.snapshot.queryParams.q, route.paramMap, ...</span>
+    String.raw<span class="tok-str">`(^|\.)(route|activatedRoute|activeRoute)\.(snapshot\.)?(queryParams|params|queryParamMap|paramMap|fragment)(\.|$)`</span>,
+  ].join(<span class="tok-str">&#39;|&#39;</span>),
+);</code></pre>
+      <p>
+        <strong>Dynamic Pattern Assembly:</strong> Assembled by joining
+        <code>location.(search|hash|href|pathname)</code>,
+        <code>window/document.(URL|documentURI|referrer|baseURI)</code>, <code>window.name</code>,
+        and Angular <code>ActivatedRoute</code> params with <code>|</code>.
+      </p>
+      <p>Resolved effective regex:</p>
+      <pre class="code-block" data-lang="text"><code class="language-text">(not found)</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> DOM-based XSS depends on browser-controlled
+        URL/navigation inputs. Building <code>CLIENT_URL</code> from a list of
+        <code>String.raw</code> fragments keeps the member list readable while compiling into one
+        combined regular expression.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">const</span> q = window.location.search; <span class="tok-com">// tagged source:client-url</span></code></pre>
+      <p>
+        <strong>Known limitations:</strong> Does not track inputs read through third-party router
+        state hooks outside <code>location.*</code>, <code>document.*</code>,
+        <code>window.name</code>, and Angular <code>ActivatedRoute</code>.
+      </p>
+      <h4 id="found-3-ast-sink-tag-rules-defaulttagrules-including-sinkcommand-exec">
+        FOUND-3: AST Sink Tag Rules (<code>DEFAULT_TAG_RULES</code>, including
+        <code>sink:command-exec</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/ast/tagging.ts</code>](../packages/analysis/src/ast/tagging.ts#L59-L91)
+        (lines 59–91)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript">    tag: <span class="tok-str">&#39;sink:dom-html&#39;</span>,
+    description: <span class="tok-str">&#39;Writes HTML into the DOM&#39;</span>,
+    match: (n) =&gt;
+      (n.<span class="tok-kw">type</span> === <span class="tok-str">&#39;Assignment&#39;</span> &amp;&amp;
+        n.left?.<span class="tok-kw">type</span> === <span class="tok-str">&#39;MemberAccess&#39;</span> &amp;&amp;
+        (n.left.property === <span class="tok-str">&#39;innerHTML&#39;</span> || n.left.property === <span class="tok-str">&#39;outerHTML&#39;</span>)) ||
+      (n.<span class="tok-kw">type</span> === <span class="tok-str">&#39;Call&#39;</span> &amp;&amp;
+        [<span class="tok-str">&#39;document.write&#39;</span>, <span class="tok-str">&#39;document.writeln&#39;</span>, <span class="tok-str">&#39;*.insertAdjacentHTML&#39;</span>].some((p) =&gt;
+          matchesName(n.name, p),
+        )),
+  },
+  {
+    tag: <span class="tok-str">&#39;sink:code-exec&#39;</span>,
+    description: <span class="tok-str">&#39;Evaluates a string as code&#39;</span>,
+    match: (n) =&gt;
+      n.<span class="tok-kw">type</span> === <span class="tok-str">&#39;Call&#39;</span> &amp;&amp;
+      [
+        <span class="tok-str">&#39;eval&#39;</span>,
+        <span class="tok-str">&#39;Function&#39;</span>,
+        <span class="tok-str">&#39;setTimeout&#39;</span>,
+        <span class="tok-str">&#39;setInterval&#39;</span>,
+        <span class="tok-str">&#39;vm.runInContext&#39;</span>,
+        <span class="tok-str">&#39;vm.runInNewContext&#39;</span>,
+        <span class="tok-str">&#39;vm.runInThisContext&#39;</span>,
+      ].some((p) =&gt; matchesName(n.name, p)) &amp;&amp;
+      <span class="tok-com">// setTimeout/setInterval are only dangerous with a string argument.</span>
+      (!/^set(Timeout|Interval)$/.test(n.name ?? <span class="tok-str">&#39;&#39;</span>) ||
+        n.arguments?.[<span class="tok-num">0</span>]?.<span class="tok-kw">type</span> === <span class="tok-str">&#39;StringLiteral&#39;</span> ||
+        n.arguments?.[<span class="tok-num">0</span>]?.<span class="tok-kw">type</span> === <span class="tok-str">&#39;TemplateLiteral&#39;</span> ||
+        n.arguments?.[<span class="tok-num">0</span>]?.<span class="tok-kw">type</span> === <span class="tok-str">&#39;Binary&#39;</span>),
+  },
+  {
+    tag: <span class="tok-str">&#39;sink:command-exec&#39;</span>,</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Tags DOM HTML sinks
+        (<code>dangerouslySetInnerHTML</code>, <code>innerHTML</code>, <code>outerHTML</code>,
+        <code>insertAdjacentHTML</code>, <code>document.write</code>,
+        <code>document.writeln</code>), code-execution sinks (<code>eval</code>,
+        <code>Function</code>, <code>vm.*</code>), and child-process command sinks
+        (<code>exec</code>, <code>execSync</code>, <code>spawn</code>, <code>spawnSync</code>,
+        <code>execFile</code>, <code>execFileSync</code>). Note: <code>sink:command-exec</code> is
+        tagged in the AST layer, though no standalone command-injection detector is currently
+        registered in <code>createDefaultDetectorRegistry()</code>.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">el.innerHTML = userBio; <span class="tok-com">// tagged sink:dom-html</span>
+child_process.exec(cmd); <span class="tok-com">// tagged sink:command-exec</span></code></pre>
+      <p>
+        <strong>Known limitations:</strong> Tagging alone does not emit a finding; a registered
+        detector must consume the tag (e.g., <code>A4-xss</code> consumes
+        <code>sink:dom-html</code>, <code>A3-ssti</code> consumes
+        <code>eval</code>/<code>Function</code>/<code>vm.*</code>).
+      </p>
+      <h4 id="found-4-intra-procedural-taint-sanitizers-coercions-tracetaint">
+        FOUND-4: Intra-Procedural Taint Sanitizers &amp; Coercions (<code>traceTaint</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/ast/taint.ts</code>](../packages/analysis/src/ast/taint.ts#L62-L104)
+        (lines 62–104)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> NUMERIC_SANITIZERS = [
+  <span class="tok-str">&#39;Number&#39;</span>,
+  <span class="tok-str">&#39;parseInt&#39;</span>,
+  <span class="tok-str">&#39;parseFloat&#39;</span>,
+  <span class="tok-str">&#39;Boolean&#39;</span>,
+  <span class="tok-str">&#39;Number.parseInt&#39;</span>,
+  <span class="tok-str">&#39;Number.parseFloat&#39;</span>,
+  <span class="tok-str">&#39;Math.abs&#39;</span>,
+  <span class="tok-str">&#39;Math.floor&#39;</span>,
+  <span class="tok-str">&#39;Math.ceil&#39;</span>,
+  <span class="tok-str">&#39;Math.round&#39;</span>,
+  <span class="tok-str">&#39;Math.max&#39;</span>,
+  <span class="tok-str">&#39;Math.min&#39;</span>,
+  <span class="tok-str">&#39;isNaN&#39;</span>,
+  <span class="tok-str">&#39;Number.isInteger&#39;</span>,
+  <span class="tok-str">&#39;Array.isArray&#39;</span>,
+];
+
+<span class="tok-kw">const</span> SCALAR_COERCIONS = [<span class="tok-str">&#39;String&#39;</span>, <span class="tok-str">&#39;*.toString&#39;</span>, <span class="tok-str">&#39;JSON.stringify&#39;</span>];
+
+<span class="tok-com">/** String methods whose result is derived from the receiver (and, for some, the arguments). */</span>
+<span class="tok-kw">const</span> STRING_METHODS = <span class="tok-kw">new</span> Set([
+  <span class="tok-str">&#39;trim&#39;</span>, <span class="tok-str">&#39;trimStart&#39;</span>, <span class="tok-str">&#39;trimEnd&#39;</span>, <span class="tok-str">&#39;substring&#39;</span>, <span class="tok-str">&#39;substr&#39;</span>, <span class="tok-str">&#39;slice&#39;</span>, <span class="tok-str">&#39;toLowerCase&#39;</span>, <span class="tok-str">&#39;toUpperCase&#39;</span>,
+  <span class="tok-str">&#39;toLocaleLowerCase&#39;</span>, <span class="tok-str">&#39;toLocaleUpperCase&#39;</span>, <span class="tok-str">&#39;normalize&#39;</span>, <span class="tok-str">&#39;padStart&#39;</span>, <span class="tok-str">&#39;padEnd&#39;</span>, <span class="tok-str">&#39;repeat&#39;</span>,
+  <span class="tok-str">&#39;replace&#39;</span>, <span class="tok-str">&#39;replaceAll&#39;</span>, <span class="tok-str">&#39;concat&#39;</span>, <span class="tok-str">&#39;split&#39;</span>, <span class="tok-str">&#39;join&#39;</span>, <span class="tok-str">&#39;toString&#39;</span>, <span class="tok-str">&#39;valueOf&#39;</span>, <span class="tok-str">&#39;at&#39;</span>, <span class="tok-str">&#39;charAt&#39;</span>,
+]); <span class="tok-com">// prettier-ignore</span>
+<span class="tok-com">/** String methods whose *arguments* also flow into the result. */</span>
+<span class="tok-kw">const</span> ARG_FLOW_METHODS = <span class="tok-kw">new</span> Set([<span class="tok-str">&#39;replace&#39;</span>, <span class="tok-str">&#39;replaceAll&#39;</span>, <span class="tok-str">&#39;concat&#39;</span>, <span class="tok-str">&#39;padStart&#39;</span>, <span class="tok-str">&#39;padEnd&#39;</span>, <span class="tok-str">&#39;join&#39;</span>]);
+
+<span class="tok-kw">const</span> TRANSPARENT_RAW = <span class="tok-kw">new</span> Set([
+  <span class="tok-str">&#39;TSAsExpression&#39;</span>,
+  <span class="tok-str">&#39;TSSatisfiesExpression&#39;</span>,
+  <span class="tok-str">&#39;TSNonNullExpression&#39;</span>,
+  <span class="tok-str">&#39;TSTypeAssertion&#39;</span>,
+  <span class="tok-str">&#39;ParenthesizedExpression&#39;</span>,
+  <span class="tok-str">&#39;AwaitExpression&#39;</span>,
+  <span class="tok-str">&#39;SpreadElement&#39;</span>,
+  <span class="tok-str">&#39;ExpressionStatement&#39;</span>,
+]);
+
+<span class="tok-kw">const</span> CONSTANT_GLOBALS = <span class="tok-kw">new</span> Set([<span class="tok-str">&#39;undefined&#39;</span>, <span class="tok-str">&#39;NaN&#39;</span>, <span class="tok-str">&#39;Infinity&#39;</span>]);
+<span class="tok-com">/** Values configured by the operator, not the attacker. */</span>
+<span class="tok-kw">const</span> TRUSTED_ROOTS = /^(process\.env|Math|Number|JSON|Date|os|path)(\.|$)/;</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> <code>traceTaint()</code> tracks taint across
+        local assignments, template literals, <code>+</code> concatenation, string methods, and
+        array callbacks within a single function. Calling numeric parsers (<code>parseInt</code>,
+        <code>Number</code>, <code>Math.*</code>), scalar coercions (<code>String</code>,
+        <code>Boolean</code>, <code>JSON.stringify</code>), or
+        <code>TRUSTED_ROOTS</code> (<code>process.env</code>, <code>Math</code>,
+        <code>Number</code>, <code>JSON</code>, <code>Date</code>, <code>os</code>,
+        <code>path</code>) clears taint so safe coercions do not trigger injection findings.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">const</span> raw = req.query.name;
+<span class="tok-kw">const</span> q = <span class="tok-str">&quot;SELECT * FROM users WHERE name = &#39;&quot;</span> + raw + <span class="tok-str">&quot;&#39;&quot;</span>; <span class="tok-com">// tainted</span></code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">const</span> id = parseInt(req.query.id, <span class="tok-num">10</span>);
+<span class="tok-kw">const</span> q = <span class="tok-str">`SELECT * FROM users WHERE id = ${id}`</span>; <span class="tok-com">// taint cleared by parseInt</span></code></pre>
+      <p>
+        <strong>Known limitations:</strong> Intra-procedural only: taint does not cross function
+        call boundaries into helper modules, except for known callback methods (<code>map</code>,
+        <code>filter</code>, etc.) and class-field reads on <code>this.&lt;field&gt;</code>.
+      </p>
+      <h4 id="found-5-route-table-authcsrf-middleware-matchers-route-tablets">
+        FOUND-5: Route Table &amp; Auth/CSRF Middleware Matchers (<code>route-table.ts</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/routes/route-table.ts</code>](../packages/analysis/src/routes/route-table.ts#L57-L68)
+        (lines 57–68)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> AUTH_MW =
+  /auth|login|logged|verify|jwt|bearer|token|passport|guard|protect|requireUser|ensure|session|isAuthorized|isAdmin|role|permission/i;
+<span class="tok-kw">const</span> BEARER_MW =
+  /jwt|bearer|token|isAuthorized|expressJwt|AuthGuard\(\s*[<span class="tok-str">&#39;&quot;`]?jwt|passport\.authenticate\(\s*[&#39;</span><span class="tok-str">&quot;`](jwt|bearer)/i;
+const SESSION_MW =
+  /session|isAuthenticated|ensureLoggedIn|ensureAuthenticated|requireLogin|loggedIn|cookie|passport\.authenticate\(\s*[&#39;&quot;</span>`]local/i;
+<span class="tok-kw">const</span> ROLE_MW =
+  /admin|role|permission|privilege|authoriz(e|ation)(?!d)|hasRole|checkRole|isAccounting|PoliciesGuard|\bcan[A-Z]\w*/i;
+<span class="tok-com">/** Session/body-parsing setup: infrastructure, not an authentication check. */</span>
+<span class="tok-kw">const</span> INFRA_MW =
+  /^(express\.\w+|bodyParser\.\w+|cookieParser|helmet|cors|compression|morgan|(express)?[sS]ession|cookieSession|passport\.(initialize|session))\s*\(/;
+<span class="tok-kw">const</span> CSRF_MW = /csrf|csurf|xsrf|lusca/i;</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Access control (<code>A8</code>), mass assignment
+        (<code>A9</code>), and CSRF (<code>A10</code>) detectors rely on
+        <code>buildRouteTable()</code> to inspect Express and NestJS route handlers, extracting HTTP
+        methods, route paths, and middleware/guard names (<code>auth</code>, <code>jwt</code>,
+        <code>session</code>, <code>csrf</code>, <code>helmet</code>, <code>rateLimit</code>, etc.).
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">app.delete(<span class="tok-str">&quot;/api/users/:id&quot;</span>, deleteUser); <span class="tok-com">// route table records hasAuth: false</span></code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">app.delete(<span class="tok-str">&quot;/api/users/:id&quot;</span>, requireAuth, deleteUser); <span class="tok-com">// requireAuth matches AUTH_MW</span></code></pre>
+      <p>
+        <strong>Known limitations:</strong> Recognizes middleware by identifier name/regex; an auth
+        middleware with an unconventional name like <code>gatekeeper()</code> may not be recognized
+        unless it sets <code>req.user</code> inline.
+      </p>
+      <h4 id="found-6-sensitive-path-classification-sensitivecategories-in-profiler">
+        FOUND-6: Sensitive Path Classification (<code>sensitiveCategories</code> in Profiler)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/profiler/profiler.ts</code>](../packages/analysis/src/profiler/profiler.ts#L107-L133)
+        (lines 107–133)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">function</span> sensitiveCategories(relPath: string): SensitivePathCategory[] {
+  <span class="tok-kw">const</span> segments = relPath.split(<span class="tok-str">&#39;/&#39;</span>);
+  <span class="tok-kw">const</span> base = segments.at(-<span class="tok-num">1</span>)!;
+  <span class="tok-kw">const</span> dirs = segments.slice(<span class="tok-num">0</span>, -<span class="tok-num">1</span>);
+  <span class="tok-kw">const</span> lower = base.toLowerCase();
+  <span class="tok-kw">const</span> categories: SensitivePathCategory[] = [];
+
+  <span class="tok-kw">if</span> (/^\.env(\..+)?$/i.test(base) || lower.endsWith(<span class="tok-str">&#39;.env&#39;</span>)) categories.push(<span class="tok-str">&#39;env&#39;</span>);
+  <span class="tok-kw">if</span> (/^(Dockerfile|Containerfile)(\..+)?$/i.test(base) || lower.endsWith(<span class="tok-str">&#39;.dockerfile&#39;</span>)) {
+    categories.push(<span class="tok-str">&#39;dockerfile&#39;</span>);
+  }
+  <span class="tok-kw">if</span> (/^(docker-)?compose([.-].+)?\.ya?ml$/i.test(base)) categories.push(<span class="tok-str">&#39;compose&#39;</span>);
+  <span class="tok-kw">if</span> (/\.(tf|tfvars|tfstate)$/i.test(base) || lower.endsWith(<span class="tok-str">&#39;.tfstate.backup&#39;</span>)) {
+    categories.push(<span class="tok-str">&#39;terraform&#39;</span>);
+  }
+  <span class="tok-kw">const</span> inInfraDir =
+    dirs.some((d) =&gt; INFRA_DIRS.has(d.toLowerCase())) || relPath.startsWith(<span class="tok-str">&#39;.github/workflows/&#39;</span>);
+  <span class="tok-kw">if</span> (inInfraDir &amp;&amp; /\.ya?ml$/i.test(base)) categories.push(<span class="tok-str">&#39;infra-config&#39;</span>);
+  <span class="tok-kw">if</span> (
+    /\.(pem|key|p12|pfx|jks|keystore)$/i.test(base) ||
+    /^id_(rsa|dsa|ecdsa|ed25519)$/.test(base) ||
+    [<span class="tok-str">&#39;.npmrc&#39;</span>, <span class="tok-str">&#39;.pypirc&#39;</span>, <span class="tok-str">&#39;.htpasswd&#39;</span>, <span class="tok-str">&#39;.netrc&#39;</span>, <span class="tok-str">&#39;credentials.json&#39;</span>].includes(lower)
+  ) {
+    categories.push(<span class="tok-str">&#39;key-material&#39;</span>);
+  }
+  <span class="tok-kw">if</span> (dirs.some((d) =&gt; SERVED_DIRS.has(d.toLowerCase()))) categories.push(<span class="tok-str">&#39;static-served&#39;</span>);
+  <span class="tok-kw">return</span> categories;</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> During project profiling, every discovered file
+        is classified by filename and directory into <code>env</code>, <code>dockerfile</code>,
+        <code>compose</code>, <code>terraform</code>, <code>infra-config</code>,
+        <code>key-material</code>, and <code>static-served</code>. Config detectors
+        (<code>A7</code>, <code>A12</code>) consume <code>ctx.configPaths</code> instead of
+        re-walking the filesystem.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="text"
+      ><code class="language-text">public/.env.production -&gt; categories: [&quot;env&quot;, &quot;static-served&quot;]</code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="text"
+      ><code class="language-text">src/config/defaults.json -&gt; categories: []</code></pre>
+      <p>
+        <strong>Known limitations:</strong> Only examines path and filename conventions; files
+        inside non-standard static folders not listed in <code>SERVED_DIRS</code> are not tagged
+        <code>static-served</code>.
+      </p>
+      <hr />
+      <h2 id="example-todo-comment">example-todo-comment — Security TODO left in code</h2>
+      <ul>
+        <li><strong>Rule ID:</strong> <code>example-todo-comment</code></li>
+        <li><strong>OWASP Category:</strong> <code>undefined</code></li>
+        <li><strong>CWE:</strong> CWE-546 (Suspicious Comment)</li>
+        <li><strong>Severity:</strong> <code>info</code></li>
+        <li><strong>Technique Stage:</strong> <code>pattern</code></li>
+        <li>
+          <strong>Implementation:</strong>
+          <code>packages/analysis/src/detection/detectors/example-todo-comment.ts</code>
+        </li>
+      </ul>
+      <h3 id="overview">Overview</h3>
+      <p>
+        Flags <code>TODO SECURITY</code> (or <code>TODO: SECURITY</code>) comments left in source
+        files. Leftover security TODO markers often indicate unfinished validation, temporary auth
+        bypasses, or missing error handling.
+      </p>
+      <h3 id="detection-patterns">Detection Patterns</h3>
+      <h4 id="todo-1-security-todo-comment-matcher-todosecurity">
+        TODO-1: Security TODO Comment Matcher (<code>TODO_SECURITY</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/example-todo-comment.ts</code>](../packages/analysis/src/detection/detectors/example-todo-comment.ts#L12-L12)
+        (lines 12–12)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> TODO_SECURITY = /(?:\/\/|#|\/\*|^\s*\*|&lt;!--|--)\s*TODO\b[\s:(\-[]*SECURITY\b/i;</code></pre>
+      <p><strong>Pattern Breakdown:</strong></p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Piece / Token</th>
+              <th>What It Matches</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>`(?:\/\/\</td>
+              <td>#\</td>
+              <td>\/\*\</td>
+              <td>^\s*\*\</td>
+              <td>&lt;!--\</td>
+              <td>--)`</td>
+              <td>
+                Matches JS/TS (<code>//</code>, <code>/*</code>, <code>*</code>), Python/Shell
+                (<code>#</code>), HTML (<code>&lt;!--</code>), or SQL (<code>--</code>) comment
+                prefixes.
+              </td>
+            </tr>
+            <tr>
+              <td><code>\s*TODO\b[\s:(\-[]*SECURITY\b</code></td>
+              <td>
+                Requires the word <code>TODO</code> followed by optional punctuation and the word
+                <code>SECURITY</code>, case-insensitively (<code>i</code>).
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>Why this pattern is used:</strong> Avoids noisy matches on ordinary feature
+        <code>TODO</code> comments by requiring both <code>TODO</code> and
+        <code>SECURITY</code> inside a comment prefix.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-com">// TODO: SECURITY add authentication check before shipping</span></code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-com">// TODO: refactor helper name later</span></code></pre>
+      <p>
+        <strong>Known limitations:</strong> Plain <code>// TODO:</code> or
+        <code>// FIXME:</code> comments without the word <code>SECURITY</code> are intentionally
+        ignored.
+      </p>
+      <h3 id="rule-level-logic">Rule-Level Logic</h3>
+      <ul>
+        <li>
+          Scans all source files (<code>ctx.sourceFiles</code>) line-by-line via
+          <code>ctx.readText(sf.path)</code>.
+        </li>
+        <li>Fixed severity <code>info</code>, confidence <code>0.5</code>.</li>
+      </ul>
+      <h3 id="coverage-gaps">Coverage Gaps</h3>
+      <p>
+        Does not inspect <code>FIXME</code> or <code>HACK</code> comments unless they contain
+        <code>TODO</code> and <code>SECURITY</code>.
+      </p>
+      <hr />
+      <h2 id="a1-sql-injection">A1-sql-injection — SQL injection</h2>
+      <ul>
+        <li><strong>Rule ID:</strong> <code>A1-sql-injection</code></li>
+        <li><strong>OWASP Category:</strong> <code>undefined</code></li>
+        <li>
+          <strong>CWE:</strong> CWE-89 (Improper Neutralization of Special Elements used in an SQL
+          Command)
+        </li>
+        <li>
+          <strong>Severity:</strong> <code>critical</code> (direct HTTP input to SQL sink) /
+          <code>high</code> (indirect/other flows)
+        </li>
+        <li><strong>Technique Stage:</strong> <code>dataflow</code></li>
+        <li>
+          <strong>Implementation:</strong>
+          <code>packages/analysis/src/detection/detectors/a1-sql-injection.ts</code>
+        </li>
+      </ul>
+      <h3 id="overview">Overview</h3>
+      <p>
+        SQL Injection occurs when untrusted user input is concatenated or interpolated directly into
+        a database query string instead of being passed as bound parameters. An attacker can alter
+        the query structure to read unauthorized data, bypass authentication, or modify/delete
+        records.
+      </p>
+      <h3 id="detection-patterns">Detection Patterns</h3>
+      <h4 id="sqli-1-explicit-sql-sink-calls-explicitsinks">
+        SQLI-1: Explicit SQL Sink Calls (<code>EXPLICIT_SINKS</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a1-sql-injection.ts</code>](../packages/analysis/src/detection/detectors/a1-sql-injection.ts#L42-L49)
+        (lines 42–49)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> EXPLICIT_SINKS = [
+  <span class="tok-str">&#39;sequelize.query&#39;</span>,
+  <span class="tok-str">&#39;*.sequelize.query&#39;</span>,
+  <span class="tok-str">&#39;knex.raw&#39;</span>,
+  <span class="tok-str">&#39;*.knex.raw&#39;</span>,
+  <span class="tok-str">&#39;*.$queryRawUnsafe&#39;</span>,
+  <span class="tok-str">&#39;*.$executeRawUnsafe&#39;</span>,
+];</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Identifies database query methods whose names
+        unambiguously execute raw SQL: Prisma (<code>$queryRawUnsafe</code>,
+        <code>$executeRawUnsafe</code>), Sequelize (<code>sequelize.query</code>), Knex
+        (<code>knex.raw</code>), and MySQL/Postgres/SQLite (<code>mysql.query</code>,
+        <code>pool.query</code>, <code>db.query</code>, <code>db.execute</code>,
+        <code>connection.query</code>, <code>client.query</code>).
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">await</span> prisma.$queryRawUnsafe(<span class="tok-str">`SELECT * FROM orders WHERE id = ${req.params.id}`</span>);</code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">await</span> prisma.$queryRaw<span class="tok-str">`SELECT * FROM orders WHERE id = ${req.params.id}`</span>;</code></pre>
+      <p>
+        <strong>Known limitations:</strong> JS/TS AST only. Tagged template calls like
+        <code>prisma.$queryRaw\</code>...\`` are safe (parameterized by the driver) and excluded.
+      </p>
+      <h4 id="sqli-2-generic-query-sinks-db-receiver-heuristic-genericsinks-dbreceiver">
+        SQLI-2: Generic Query Sinks &amp; DB Receiver Heuristic (<code>GENERIC_SINKS</code>,
+        <code>DB_RECEIVER</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a1-sql-injection.ts</code>](../packages/analysis/src/detection/detectors/a1-sql-injection.ts#L51-L53)
+        (lines 51–53)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> GENERIC_SINKS = [<span class="tok-str">&#39;*.query&#39;</span>, <span class="tok-str">&#39;*.execute&#39;</span>, <span class="tok-str">&#39;*.raw&#39;</span>];
+<span class="tok-kw">const</span> DB_RECEIVER_METHODS = <span class="tok-kw">new</span> Set([<span class="tok-str">&#39;run&#39;</span>, <span class="tok-str">&#39;all&#39;</span>, <span class="tok-str">&#39;get&#39;</span>, <span class="tok-str">&#39;each&#39;</span>, <span class="tok-str">&#39;exec&#39;</span>]);
+<span class="tok-kw">const</span> DB_RECEIVER =</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Catches custom database wrappers
+        (<code>*.query</code>, <code>*.execute</code>, <code>*.raw</code>) as well as SQLite-style
+        methods (<code>run</code>, <code>all</code>, <code>get</code>, <code>each</code>,
+        <code>exec</code>) when called on a receiver matching
+        <code>DB_RECEIVER</code> (<code>db</code>, <code>sql</code>, <code>pool</code>,
+        <code>conn</code>, <code>knex</code>, <code>prisma</code>, <code>sequelize</code>,
+        <code>typeorm</code>, etc.).
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">appDb.all(<span class="tok-str">&quot;SELECT * FROM users WHERE name = &#39;&quot;</span> + req.query.name + <span class="tok-str">&quot;&#39;&quot;</span>);</code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">appDb.all(<span class="tok-str">&quot;SELECT * FROM users WHERE name = ?&quot;</span>, [req.query.name]);</code></pre>
+      <p>
+        <strong>Known limitations:</strong> If a database handle has an unrelated variable name
+        (e.g. <code>store.get(req.query.key)</code>), <code>DB_RECEIVER</code> prevents false
+        positives on Map/cache <code>.get()</code>.
+      </p>
+      <h4 id="sqli-3-sql-keyword-heuristic-sql-sanitizers-sqlkeywords-sqlsanitizers">
+        SQLI-3: SQL Keyword Heuristic &amp; SQL Sanitizers (<code>SQL_KEYWORDS</code>,
+        <code>SQL_SANITIZERS</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a1-sql-injection.ts</code>](../packages/analysis/src/detection/detectors/a1-sql-injection.ts#L56-L57)
+        (lines 56–57)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> SQL_SANITIZERS = [<span class="tok-str">&#39;*.escape&#39;</span>, <span class="tok-str">&#39;escape&#39;</span>, <span class="tok-str">&#39;sqlstring.escape&#39;</span>, <span class="tok-str">&#39;SqlString.escape&#39;</span>, <span class="tok-str">&#39;*.escapeId&#39;</span>];
+<span class="tok-kw">const</span> SQL_KEYWORDS =</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Confirms generic <code>.query()</code>/<code
+          >.execute()</code
+        >
+        calls actually contain SQL verbs (<code>SELECT</code>, <code>INSERT</code>,
+        <code>UPDATE</code>, <code>DELETE</code>, <code>DROP</code>, <code>UNION</code>,
+        <code>WHERE</code>, <code>FROM</code>, <code>INTO</code>, <code>VALUES</code>,
+        <code>ORDER BY</code>, <code>GROUP BY</code>, <code>HAVING</code>) and suppresses findings
+        when <code>sqlstring.escape</code> / <code>*.escape</code> / <code>*.escapeId</code> is
+        applied.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">pool.query(<span class="tok-str">`DELETE FROM items WHERE id = ${req.query.id}`</span>);</code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">pool.query(<span class="tok-str">`SELECT * FROM items WHERE id = ${sqlstring.escape(req.query.id)}`</span>);</code></pre>
+      <p>
+        <strong>Known limitations:</strong> Applies to JS/TS AST files; non-JS languages (Python,
+        PHP, Java, etc.) do not currently have a SQL injection pattern table in this detector.
+      </p>
+      <h3 id="rule-level-logic">Rule-Level Logic</h3>
+      <ul>
+        <li>
+          Uses Babel AST + <code>traceTaint()</code> on the SQL string argument in JS/TS files.
+        </li>
+        <li>
+          Requires both tainted user input (<code>source:http-input</code>) AND string building
+          (<code>+</code> concatenation or template interpolation), so parameterized queries (<code
+            >db.query(&quot;SELECT ... WHERE id = $1&quot;, [req.params.id])</code
+          >) are not flagged.
+        </li>
+        <li>Test files (<code>isTestPath</code>) are skipped or lowered in confidence.</li>
+      </ul>
+      <h3 id="coverage-gaps">Coverage Gaps</h3>
+      <p>
+        Only analyzes JS/TS files parsed by Babel; Python/PHP/Java/Go SQL calls and inter-procedural
+        query builder wrappers across separate files are not traced.
+      </p>
+      <hr />
+      <h2 id="a2-nosql-injection">A2-nosql-injection — NoSQL injection</h2>
+      <ul>
+        <li><strong>Rule ID:</strong> <code>A2-nosql-injection</code></li>
+        <li><strong>OWASP Category:</strong> <code>undefined</code></li>
+        <li>
+          <strong>CWE:</strong> CWE-943 (Improper Neutralization of Special Elements in Data Query
+          Logic)
+        </li>
+        <li><strong>Severity:</strong> <code>critical</code> / <code>high</code></li>
+        <li><strong>Technique Stage:</strong> <code>dataflow</code></li>
+        <li>
+          <strong>Implementation:</strong>
+          <code>packages/analysis/src/detection/detectors/a2-nosql-injection.ts</code>
+        </li>
+      </ul>
+      <h3 id="overview">Overview</h3>
+      <p>
+        NoSQL Injection occurs when untrusted JSON objects or query parameters (such as
+        <code>{ &quot;$ne&quot;: &quot;&quot; }</code>) are passed directly into MongoDB/Mongoose
+        document queries, or when user input reaches <code>$where</code> JavaScript evaluation.
+      </p>
+      <h3 id="detection-patterns">Detection Patterns</h3>
+      <h4 id="nosqli-1-mongodb-mongoose-query-update-methods-nosqlmethods-updatemethods">
+        NOSQLI-1: MongoDB / Mongoose Query &amp; Update Methods (<code>NOSQL_METHODS</code>,
+        <code>UPDATE_METHODS</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a2-nosql-injection.ts</code>](../packages/analysis/src/detection/detectors/a2-nosql-injection.ts#L32-L37)
+        (lines 32–37)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> NOSQL_METHODS = <span class="tok-kw">new</span> Set([
+  <span class="tok-str">&#39;find&#39;</span>, <span class="tok-str">&#39;findOne&#39;</span>, <span class="tok-str">&#39;findOneAndUpdate&#39;</span>, <span class="tok-str">&#39;findOneAndDelete&#39;</span>, <span class="tok-str">&#39;findOneAndRemove&#39;</span>, <span class="tok-str">&#39;findOneAndReplace&#39;</span>,
+  <span class="tok-str">&#39;update&#39;</span>, <span class="tok-str">&#39;updateOne&#39;</span>, <span class="tok-str">&#39;updateMany&#39;</span>, <span class="tok-str">&#39;replaceOne&#39;</span>, <span class="tok-str">&#39;remove&#39;</span>, <span class="tok-str">&#39;deleteOne&#39;</span>, <span class="tok-str">&#39;deleteMany&#39;</span>,
+  <span class="tok-str">&#39;count&#39;</span>, <span class="tok-str">&#39;countDocuments&#39;</span>, <span class="tok-str">&#39;exists&#39;</span>, <span class="tok-str">&#39;distinct&#39;</span>,
+]); <span class="tok-com">// prettier-ignore</span>
+<span class="tok-kw">const</span> UPDATE_METHODS = /^(update|updateOne|updateMany|replaceOne|findOneAnd.*|remove|delete.*)$/;</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Targets Mongoose and native MongoDB filter
+        methods (<code>find</code>, <code>findOne</code>, <code>findOneAndUpdate</code>,
+        <code>findOneAndDelete</code>, <code>findById</code>, <code>updateOne</code>,
+        <code>deleteOne</code>, <code>countDocuments</code>, <code>aggregate</code>, etc.) where an
+        unvalidated <code>req.body</code> or <code>req.query</code> object lets attackers inject
+        <code>$ne</code>/<code>$gt</code>/<code>$regex</code> operators.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">User.findOne({ username: req.body.username, password: req.body.password });</code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">User.findOne({ username: String(req.body.username), password: String(req.body.password) });</code></pre>
+      <p>
+        <strong>Known limitations:</strong> JS/TS AST only. If a schema validator (e.g. Zod/Joi)
+        validated <code>req.body</code> earlier in middleware, the detector may still flag the route
+        if the coercion/validation is not visible in the same function.
+      </p>
+      <h4 id="nosqli-2-collection-model-receiver-heuristic-collectionreceiver">
+        NOSQLI-2: Collection / Model Receiver Heuristic (<code>COLLECTION_RECEIVER</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a2-nosql-injection.ts</code>](../packages/analysis/src/detection/detectors/a2-nosql-injection.ts#L38-L41)
+        (lines 38–41)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> COLLECTION_RECEIVER =
+  /(^|\.)db\.|collection|Collection$|Model$|Repository$|^this\.(db|model|collection)\b/;
+
+<span class="tok-kw">const</span> CATEGORY = <span class="tok-str">&#39;A05:2025-Injection&#39;</span> as <span class="tok-kw">const</span>;</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Ensures generic method names like
+        <code>.find()</code> or <code>.remove()</code> only trigger when called on a
+        database/collection-looking receiver (e.g. <code>db.collection(...)</code>,
+        <code>users</code>, <code>User</code>, <code>model</code>, <code>repo</code>, or Mongoose
+        model imports), avoiding false positives on <code>Array.prototype.find</code>.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">db.collection(<span class="tok-str">&quot;users&quot;</span>).find(req.query);</code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">items.find((x) =&gt; x.id === req.query.id); <span class="tok-com">// Array.find with callback is not a NoSQL query</span></code></pre>
+      <p>
+        <strong>Known limitations:</strong> Custom collection variable names not matching
+        <code>COLLECTION_RECEIVER</code> or <code>isModelish()</code> may be missed.
+      </p>
+      <h4 id="nosqli-3-route-param-exclusion-isrouteparam">
+        NOSQLI-3: Route Param Exclusion (<code>isRouteParam</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a2-nosql-injection.ts</code>](../packages/analysis/src/detection/detectors/a2-nosql-injection.ts#L50-L50)
+        (lines 50–50)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> isRouteParam = (n: AstNode) =&gt; /^(req|request|ctx)\.params(\.|$)/.test(n.name ?? <span class="tok-str">&#39;&#39;</span>);</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Express route parameters
+        (<code>req.params.id</code>) are always URL path strings rather than parsed JSON
+        objects/operator maps, so passing <code>req.params.id</code> to
+        <code>findById(req.params.id)</code> is not NoSQL operator injection.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">User.find({ role: req.query.role }); <span class="tok-com">// req.query can be an object ?role[$ne]=user</span></code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">User.findById(req.params.id); <span class="tok-com">// Express route param is always a string</span></code></pre>
+      <p>
+        <strong>Known limitations:</strong> Wildcard route params (<code>req.params[0]</code>) are
+        still strings, though format validation (e.g. ObjectId check) is still good practice.
+      </p>
+      <h3 id="rule-level-logic">Rule-Level Logic</h3>
+      <ul>
+        <li>
+          Uses Babel AST + <code>traceTaint()</code> in JS/TS, checking whether filter arguments or
+          nested <code>$where</code> properties come from <code>req.body</code>/<code
+            >req.query</code
+          >
+          without scalar coercion (<code>String()</code>, <code>Number()</code>).
+        </li>
+      </ul>
+      <h3 id="coverage-gaps">Coverage Gaps</h3>
+      <p>
+        Only analyzes JS/TS files; cannot see Express-level
+        <code>express-mongo-sanitize</code> middleware applied globally in another file.
+      </p>
+      <hr />
+      <h2 id="a3-ssti">A3-ssti — Server-side template injection / code evaluation</h2>
+      <ul>
+        <li><strong>Rule ID:</strong> <code>A3-ssti</code></li>
+        <li><strong>OWASP Category:</strong> <code>undefined</code></li>
+        <li><strong>CWE:</strong> CWE-94 (Improper Control of Generation of Code)</li>
+        <li><strong>Severity:</strong> <code>critical</code> / <code>high</code></li>
+        <li><strong>Technique Stage:</strong> <code>dataflow</code></li>
+        <li>
+          <strong>Implementation:</strong>
+          <code>packages/analysis/src/detection/detectors/a3-ssti.ts</code>
+        </li>
+      </ul>
+      <h3 id="overview">Overview</h3>
+      <p>
+        Server-Side Template Injection (SSTI) and Server-Side Code Injection happen when untrusted
+        input is compiled as a template string or passed to <code>eval</code> /
+        <code>Function</code> / <code>vm.runInNewContext</code>. Attackers can break out of template
+        syntax or execute arbitrary JavaScript on the server.
+      </p>
+      <h3 id="detection-patterns">Detection Patterns</h3>
+      <h4 id="ssti-1-dynamic-code-execution-sinks-evalsinks">
+        SSTI-1: Dynamic Code Execution Sinks (<code>EVAL_SINKS</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a3-ssti.ts</code>](../packages/analysis/src/detection/detectors/a3-ssti.ts#L28-L36)
+        (lines 28–36)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> EVAL_SINKS = [
+  <span class="tok-str">&#39;eval&#39;</span>,
+  <span class="tok-str">&#39;window.eval&#39;</span>,
+  <span class="tok-str">&#39;global.eval&#39;</span>,
+  <span class="tok-str">&#39;globalThis.eval&#39;</span>,
+  <span class="tok-str">&#39;Function&#39;</span>,
+  <span class="tok-str">&#39;setTimeout&#39;</span>,
+  <span class="tok-str">&#39;setInterval&#39;</span>,
+];</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Flags <code>eval()</code>,
+        <code>new Function()</code>, <code>setTimeout()</code>, and <code>setInterval()</code> when
+        reached by tainted data (<code>traceTaint()</code>), because evaluating untrusted strings
+        executes arbitrary JS.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">const</span> fn = <span class="tok-kw">new</span> Function(<span class="tok-str">&quot;return &quot;</span> + req.body.expr);</code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">const</span> data = JSON.parse(req.body.payload);</code></pre>
+      <p>
+        <strong>Known limitations:</strong> JS/TS AST only. Numeric/boolean coercions clear taint.
+      </p>
+      <h4 id="ssti-2-node-vm-sandbox-sinks-sandboxsinks">
+        SSTI-2: Node <code>vm</code> Sandbox Sinks (<code>SANDBOX_SINKS</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a3-ssti.ts</code>](../packages/analysis/src/detection/detectors/a3-ssti.ts#L37-L43)
+        (lines 37–43)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> SANDBOX_SINKS = [
+  <span class="tok-str">&#39;vm.runInContext&#39;</span>,
+  <span class="tok-str">&#39;vm.runInNewContext&#39;</span>,
+  <span class="tok-str">&#39;vm.runInThisContext&#39;</span>,
+  <span class="tok-str">&#39;vm.Script&#39;</span>,
+  <span class="tok-str">&#39;vm.compileFunction&#39;</span>,
+];</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Flags <code>vm.runInNewContext</code>,
+        <code>vm.runInThisContext</code>, <code>vm.runInContext</code>,
+        <code>vm.compileFunction</code>, and <code>new vm.Script</code> when fed tainted input,
+        because Node’s <code>vm</code> module is not a security sandbox.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">vm.runInNewContext(req.body.script, { result: <span class="tok-num">0</span> });</code></pre>
+      <p><strong>Known limitations:</strong> Does not flag static constant scripts.</p>
+      <h4 id="ssti-3-template-engine-compile-render-sinks-templatesinks">
+        SSTI-3: Template Engine Compile &amp; Render Sinks (<code>TEMPLATE_SINKS</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a3-ssti.ts</code>](../packages/analysis/src/detection/detectors/a3-ssti.ts#L45-L50)
+        (lines 45–50)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> TEMPLATE_SINKS = [
+  <span class="tok-str">&#39;pug.compile&#39;</span>, <span class="tok-str">&#39;pug.render&#39;</span>, <span class="tok-str">&#39;jade.compile&#39;</span>, <span class="tok-str">&#39;jade.render&#39;</span>, <span class="tok-str">&#39;ejs.compile&#39;</span>, <span class="tok-str">&#39;ejs.render&#39;</span>,
+  <span class="tok-str">&#39;handlebars.compile&#39;</span>, <span class="tok-str">&#39;Handlebars.compile&#39;</span>, <span class="tok-str">&#39;hbs.compile&#39;</span>, <span class="tok-str">&#39;_.template&#39;</span>, <span class="tok-str">&#39;lodash.template&#39;</span>,
+  <span class="tok-str">&#39;nunjucks.renderString&#39;</span>, <span class="tok-str">&#39;doT.template&#39;</span>, <span class="tok-str">&#39;dot.template&#39;</span>, <span class="tok-str">&#39;swig.compile&#39;</span>, <span class="tok-str">&#39;swig.render&#39;</span>,
+  <span class="tok-str">&#39;Mustache.render&#39;</span>, <span class="tok-str">&#39;mustache.render&#39;</span>, <span class="tok-str">&#39;Vue.compile&#39;</span>,
+]; <span class="tok-com">// prettier-ignore</span></code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Identifies template engines
+        (<code>ejs.render</code>, <code>ejs.compile</code>, <code>pug.render</code>,
+        <code>pug.compile</code>, <code>handlebars.compile</code>, <code>Handlebars.compile</code>,
+        <code>nunjucks.renderString</code>, <code>mustache.render</code>,
+        <code>lodash.template</code>, <code>_.template</code>, <code>dot.template</code>,
+        <code>eta.renderString</code>) where passing user input as the *template source* allows
+        arbitrary code execution.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">const</span> html = ejs.render(<span class="tok-str">`&lt;h1&gt;Hello ${req.query.name}&lt;/h1&gt;`</span>);</code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">const</span> html = ejs.render(<span class="tok-str">&quot;&lt;h1&gt;Hello &lt;%= name %&gt;&lt;/h1&gt;&quot;</span>, { name: req.query.name });</code></pre>
+      <p>
+        <strong>Known limitations:</strong> JS/TS AST only; Python Jinja2/PHP Twig/Ruby ERB are not
+        scanned by this detector.
+      </p>
+      <h3 id="rule-level-logic">Rule-Level Logic</h3>
+      <ul>
+        <li>
+          Uses Babel AST + <code>traceTaint()</code> so static constant templates (<code
+            >ejs.render(&quot;&lt;b&gt;Hi&lt;/b&gt;&quot;, data)</code
+          >) are not flagged.
+        </li>
+        <li>
+          Adjusts confidence via <code>confidenceFor(trace)</code> based on taint flow directness.
+        </li>
+      </ul>
+      <h3 id="coverage-gaps">Coverage Gaps</h3>
+      <p>
+        Only analyzes JS/TS files; cannot detect templates loaded from a user-editable database
+        field at runtime.
+      </p>
+      <hr />
+      <h2 id="a4-xss">A4-xss — Cross-site scripting (XSS)</h2>
+      <ul>
+        <li><strong>Rule ID:</strong> <code>A4-xss</code></li>
+        <li><strong>OWASP Category:</strong> <code>undefined</code></li>
+        <li>
+          <strong>CWE:</strong> CWE-79 (Improper Neutralization of Input During Web Page Generation)
+        </li>
+        <li><strong>Severity:</strong> <code>high</code> (DOM XSS, Reflected XSS, Stored XSS)</li>
+        <li><strong>Technique Stage:</strong> <code>dataflow</code></li>
+        <li>
+          <strong>Implementation:</strong>
+          <code>packages/analysis/src/detection/detectors/a4-xss.ts</code>
+        </li>
+      </ul>
+      <h3 id="overview">Overview</h3>
+      <p>
+        Cross-Site Scripting (XSS) occurs when untrusted input is rendered into a browser page, DOM
+        sink, or HTML template without proper escaping or sanitization. Attackers can execute
+        arbitrary JavaScript in victims’ browsers to steal session tokens or hijack accounts.
+      </p>
+      <h3 id="detection-patterns">Detection Patterns</h3>
+      <h4 id="xss-1-html-escaping-sanitization-allowlist-xsssanitizers">
+        XSS-1: HTML Escaping &amp; Sanitization Allowlist (<code>XSS_SANITIZERS</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a4-xss.ts</code>](../packages/analysis/src/detection/detectors/a4-xss.ts#L72-L91)
+        (lines 72–91)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> XSS_SANITIZERS = [
+  <span class="tok-str">&#39;DOMPurify.sanitize&#39;</span>,
+  <span class="tok-str">&#39;purify.sanitize&#39;</span>,
+  <span class="tok-str">&#39;*.sanitize&#39;</span>,
+  <span class="tok-str">&#39;sanitize&#39;</span>,
+  <span class="tok-str">&#39;sanitizeHtml&#39;</span>,
+  <span class="tok-str">&#39;xss&#39;</span>,
+  <span class="tok-str">&#39;filterXSS&#39;</span>,
+  <span class="tok-str">&#39;*.filterXSS&#39;</span>,
+  <span class="tok-str">&#39;escape&#39;</span>,
+  <span class="tok-str">&#39;escapeHtml&#39;</span>,
+  <span class="tok-str">&#39;*.escape&#39;</span>,
+  <span class="tok-str">&#39;*.escapeHtml&#39;</span>,
+  <span class="tok-str">&#39;he.encode&#39;</span>,
+  <span class="tok-str">&#39;he.escape&#39;</span>,
+  <span class="tok-str">&#39;encodeURIComponent&#39;</span>,
+  <span class="tok-str">&#39;encodeURI&#39;</span>,
+  <span class="tok-str">&#39;xssFilters.inHTMLData&#39;</span>,
+  <span class="tok-str">&#39;entities.encodeHTML&#39;</span>,
+];</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Suppresses XSS findings when tainted data passes
+        through recognized sanitizers (<code>DOMPurify.sanitize</code>, <code>sanitizeHtml</code>,
+        <code>xss</code>, <code>escapeHtml</code>, <code>he.encode</code>,
+        <code>validator.escape</code>, <code>encodeURIComponent</code>, etc.).
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">element.innerHTML = req.query.bio;</code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">element.innerHTML = DOMPurify.sanitize(req.query.bio);</code></pre>
+      <p>
+        <strong>Known limitations:</strong> Custom escaping functions not named in
+        <code>XSS_SANITIZERS</code> will not suppress the finding.
+      </p>
+      <h4 id="xss-2-dom-html-sinks-sinkdom-html-angular-bypass">
+        XSS-2: DOM HTML Sinks (<code>sink:dom-html</code> &amp; Angular <code>BYPASS</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a4-xss.ts</code>](../packages/analysis/src/detection/detectors/a4-xss.ts#L114-L116)
+        (lines 114–116)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> BYPASS = /^bypassSecurityTrust(Html|Script|Url|ResourceUrl|Style)$/;
+<span class="tok-kw">const</span> RESPONSE_ROOTS = <span class="tok-kw">new</span> Set([<span class="tok-str">&#39;res&#39;</span>, <span class="tok-str">&#39;response&#39;</span>, <span class="tok-str">&#39;reply&#39;</span>]);
+<span class="tok-kw">const</span> WHOLE_REQUEST_OBJECT = /^(req|request)\.(body|query|params|headers|cookies)$/;</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Inspects <code>sink:dom-html</code> nodes
+        (<code>innerHTML</code>, <code>outerHTML</code>, <code>insertAdjacentHTML</code>,
+        <code>document.write</code>, <code>dangerouslySetInnerHTML.__html</code>) and Angular
+        <code>bypassSecurityTrustHtml</code>/<code>Script</code>/<code>Url</code> calls fed by
+        <code>source:client-url</code>, <code>source:http-input</code>, or
+        <code>source:user-profile</code>.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="jsx"
+      ><code class="language-jsx">&lt;div dangerouslySetInnerHTML={{ __html: user.bio }} /&gt;</code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="jsx"
+      ><code class="language-jsx">&lt;div&gt;{user.bio}&lt;/div&gt;</code></pre>
+      <p>
+        <strong>Known limitations:</strong> Normal JSX <code>{expr}</code> bindings and
+        <code>textContent</code> are auto-escaped and intentionally ignored.
+      </p>
+      <h4 id="xss-3-reflected-server-response-sinks-responseroots-htmlinliterals">
+        XSS-3: Reflected Server Response Sinks (<code>RESPONSE_ROOTS</code> +
+        <code>htmlInLiterals</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a4-xss.ts</code>](../packages/analysis/src/detection/detectors/a4-xss.ts#L185-L195)
+        (lines 185–195)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">function</span> htmlInLiterals(expr: AstNode): boolean {
+  <span class="tok-kw">return</span> stringParts(expr).some(
+    (p) =&gt;
+      (p.<span class="tok-kw">type</span> === <span class="tok-str">&#39;StringLiteral&#39;</span> &amp;&amp; /&lt;\/?[a-z]/i.test(p.value ?? <span class="tok-str">&#39;&#39;</span>)) ||
+      (p.<span class="tok-kw">type</span> === <span class="tok-str">&#39;TemplateLiteral&#39;</span> &amp;&amp;
+        p.children.some(
+          (c) =&gt;
+            c.rawType === <span class="tok-str">&#39;TemplateElement&#39;</span> &amp;&amp;
+            /&lt;\/?[a-z]/i.test((c.raw as { value: { raw: string } }).value.raw),
+        )),
+  );</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Flags <code>res.send(...)</code> /
+        <code>reply.send(...)</code> when tainted HTTP input is embedded inside an HTML-like string
+        (<code>&lt;tag...&gt;</code>), preventing false positives on JSON or plain-text APIs.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">res.send(<span class="tok-str">`&lt;h1&gt;Search: ${req.query.q}&lt;/h1&gt;`</span>);</code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">res.json({ query: req.query.q });</code></pre>
+      <p>
+        <strong>Known limitations:</strong> If the HTML tag is built in a separate variable without
+        a literal <code>&lt;tag&gt;</code> at the sink, <code>htmlInLiterals</code> may not match.
+      </p>
+      <h4 id="xss-4-stored-xss-database-write-renderable-fields-storemethods-renderablefields">
+        XSS-4: Stored XSS Database Write &amp; Renderable Fields (<code>STORE_METHODS</code>,
+        <code>RENDERABLE_FIELDS</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a4-xss.ts</code>](../packages/analysis/src/detection/detectors/a4-xss.ts#L94-L101)
+        (lines 94–101)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> RENDERABLE_FIELDS = <span class="tok-kw">new</span> Set([
+  <span class="tok-str">&#39;description&#39;</span>, <span class="tok-str">&#39;comment&#39;</span>, <span class="tok-str">&#39;comments&#39;</span>, <span class="tok-str">&#39;message&#39;</span>, <span class="tok-str">&#39;bio&#39;</span>, <span class="tok-str">&#39;about&#39;</span>, <span class="tok-str">&#39;name&#39;</span>, <span class="tok-str">&#39;title&#39;</span>, <span class="tok-str">&#39;email&#39;</span>,
+  <span class="tok-str">&#39;username&#39;</span>, <span class="tok-str">&#39;content&#39;</span>, <span class="tok-str">&#39;text&#39;</span>, <span class="tok-str">&#39;review&#39;</span>, <span class="tok-str">&#39;address&#39;</span>, <span class="tok-str">&#39;note&#39;</span>, <span class="tok-str">&#39;notes&#39;</span>, <span class="tok-str">&#39;summary&#39;</span>, <span class="tok-str">&#39;caption&#39;</span>,
+  <span class="tok-str">&#39;html&#39;</span>, <span class="tok-str">&#39;label&#39;</span>, <span class="tok-str">&#39;displayName&#39;</span>, <span class="tok-str">&#39;firstName&#39;</span>, <span class="tok-str">&#39;lastName&#39;</span>, <span class="tok-str">&#39;fullName&#39;</span>, <span class="tok-str">&#39;subject&#39;</span>, <span class="tok-str">&#39;feedback&#39;</span>,
+  <span class="tok-str">&#39;body&#39;</span>, <span class="tok-str">&#39;signature&#39;</span>, <span class="tok-str">&#39;status&#39;</span>, <span class="tok-str">&#39;nickname&#39;</span>,
+]); <span class="tok-com">// prettier-ignore</span>
+
+<span class="tok-kw">const</span> STORE_METHODS = <span class="tok-kw">new</span> Set([</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Correlates database writes (<code>create</code>,
+        <code>update</code>, <code>save</code>, <code>insert</code>, etc.) of unescaped HTTP input
+        into renderable profile fields (<code>bio</code>, <code>comment</code>, <code>title</code>,
+        <code>description</code>, etc.) with subsequent DOM rendering of
+        <code>source:user-profile</code> fields.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">await</span> Comment.create({ body: req.body.body });
+<span class="tok-com">// later: el.innerHTML = comment.body;</span></code></pre>
+      <p>
+        <strong>Known limitations:</strong> Relies on field names matching
+        <code>RENDERABLE_FIELDS</code> or <code>USER_PROFILE</code>.
+      </p>
+      <h4
+        id="xss-5-multi-engine-template-unescaped-output-templatepatterns-ejs-handlebars-blade-twig-jinja2"
+      >
+        XSS-5: Multi-Engine Template Unescaped Output (<code>TEMPLATE_PATTERNS</code>: EJS,
+        Handlebars, Blade, Twig, Jinja2)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a4-xss.ts</code>](../packages/analysis/src/detection/detectors/a4-xss.ts#L212-L219)
+        (lines 212–219)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> TEMPLATE_PATTERNS: Array&lt;{ kind: string; re: RegExp; unsafe: boolean }&gt; = [
+  { kind: <span class="tok-str">&#39;[innerHTML]&#39;</span>, re: /\[innerHTML\]\s*=\s*<span class="tok-str">&quot;([^&quot;</span>]*)<span class="tok-str">&quot;/g, unsafe: false },
+  { kind: &#39;v-html&#39;, re: /v-html\s*=\s*&quot;</span>([^<span class="tok-str">&quot;]*)&quot;</span>/g, unsafe: <span class="tok-kw">true</span> },
+  { kind: <span class="tok-str">&#39;{@html}&#39;</span>, re: /\{@html\s+([^}]*)\}/g, unsafe: <span class="tok-kw">true</span> },
+  { kind: <span class="tok-str">&#39;&lt;%- %&gt;&#39;</span>, re: /&lt;%-\s*([\s\S]*?)%&gt;/g, unsafe: <span class="tok-kw">true</span> },
+  { kind: <span class="tok-str">&#39;!{}&#39;</span>, re: /!\{([^}]*)\}/g, unsafe: <span class="tok-kw">true</span> },
+  { kind: <span class="tok-str">&#39;{{{ }}}&#39;</span>, re: /\{\{\{\s*([^}]*?)\s*\}\}\}/g, unsafe: <span class="tok-kw">true</span> },
+];</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Scans <code>.ejs</code>, <code>.hbs</code>,
+        <code>.handlebars</code>, <code>.blade.php</code>, <code>.twig</code>, <code>.html</code>,
+        and <code>.j2</code> template files for raw/unescaped output tags (<code
+          >&lt;%- ... %&gt;</code
+        >, <code>{{{ ... }}}</code>, <code>{!! ... !!}</code>, <code>|raw</code>,
+        <code>|safe</code>, <code>v-html=</code>, <code>[innerHTML]=</code>) that bypass automatic
+        HTML escaping.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="html"
+      ><code class="language-html">&lt;div <span class="tok-kw">class</span>=<span class="tok-str">&quot;comment&quot;</span>&gt;&lt;%- comment.body %&gt;&lt;/div&gt;</code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="html"
+      ><code class="language-html">&lt;div <span class="tok-kw">class</span>=<span class="tok-str">&quot;comment&quot;</span>&gt;&lt;%= comment.body %&gt;&lt;/div&gt;</code></pre>
+      <p>
+        <strong>Known limitations:</strong> Flags unescaped template directives even if the backend
+        sanitized the value with DOMPurify beforehand.
+      </p>
+      <h3 id="rule-level-logic">Rule-Level Logic</h3>
+      <ul>
+        <li>
+          Distinguishes <strong>DOM XSS</strong> (<code>source:client-url</code>),
+          <strong>Reflected XSS</strong> (<code>source:http-input</code>),
+          <strong>Stored XSS</strong> (<code>source:user-profile</code> /
+          <code>STORE_METHODS</code>), and
+          <strong>Template XSS</strong> (<code>TEMPLATE_PATTERNS</code>).
+        </li>
+        <li>Checks <code>XSS_SANITIZERS</code> in the taint path before emitting a finding.</li>
+      </ul>
+      <h3 id="coverage-gaps">Coverage Gaps</h3>
+      <p>
+        Cannot evaluate Content-Security-Policy headers enforced by a reverse proxy or CDN at
+        runtime.
+      </p>
+      <hr />
+      <h2 id="a5-hardcoded-secrets">A5-hardcoded-secrets — Hard-coded secret</h2>
+      <ul>
+        <li><strong>Rule ID:</strong> <code>A5-hardcoded-secrets</code></li>
+        <li><strong>OWASP Category:</strong> <code>undefined</code></li>
+        <li><strong>CWE:</strong> CWE-798 (Use of Hard-coded Credentials)</li>
+        <li>
+          <strong>Severity:</strong> <code>critical</code> (in client-side/browser code) /
+          <code>high</code> (server-side)
+        </li>
+        <li><strong>Technique Stage:</strong> <code>pattern</code></li>
+        <li>
+          <strong>Implementation:</strong>
+          <code>packages/analysis/src/detection/detectors/a5-hardcoded-secrets.ts</code>
+        </li>
+      </ul>
+      <h3 id="overview">Overview</h3>
+      <p>
+        Hardcoded secrets are API keys, private keys, database passwords, or signing tokens
+        committed directly into source code or config files. Anyone with repository or client-bundle
+        access can extract them to impersonate the service or access sensitive systems.
+      </p>
+      <h3 id="detection-patterns">Detection Patterns</h3>
+      <h4 id="sec-1-high-confidence-provider-token-formats-knownformats">
+        SEC-1: High-Confidence Provider Token Formats (<code>KNOWN_FORMATS</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a5-hardcoded-secrets.ts</code>](../packages/analysis/src/detection/detectors/a5-hardcoded-secrets.ts#L55-L92)
+        (lines 55–92)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> KNOWN_FORMATS: KnownFormat[] = [
+  { label: <span class="tok-str">&#39;AWS access key ID&#39;</span>, re: /\b((?:AKIA|ASIA|ABIA|ACCA)[<span class="tok-num">0</span>-9A-Z]{<span class="tok-num">16</span>})\b/g, confidence: <span class="tok-num">0</span>.<span class="tok-num">9</span> },
+  {
+    label: <span class="tok-str">&#39;AWS secret access key&#39;</span>,
+    re: /aws[\w.-]{<span class="tok-num">0</span>,<span class="tok-num">30</span>}(?:secret|private)[\w.-]{<span class="tok-num">0</span>,<span class="tok-num">30</span>}[<span class="tok-str">&quot;&#39;]?\s*[:=]\s*[&quot;</span><span class="tok-str">&#39;`]?([A-Za-z0-9/+=]{40})(?![A-Za-z0-9/+=])/gi,
+    confidence: 0.85,
+  },
+  { label: &#39;</span>Google API key<span class="tok-str">&#39;, re: /\b(AIza[0-9A-Za-z_-]{35})(?![0-9A-Za-z_-])/g, confidence: 0.85 },
+  { label: &#39;</span>Slack token<span class="tok-str">&#39;, re: /\b(xox[baprs]-[0-9A-Za-z-]{10,})/g, confidence: 0.9 },
+  {
+    label: &#39;</span>Slack webhook URL<span class="tok-str">&#39;,
+    re: /(https:\/\/hooks\.slack\.com\/services\/T[0-9A-Z]+\/B[0-9A-Z]+\/[0-9A-Za-z]{20,})/g,
+    confidence: 0.9,
+  },
+  {
+    label: &#39;</span>GitHub token<span class="tok-str">&#39;,
+    re: /\b((?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,})/g,
+    confidence: 0.9,
+  },
+  { label: &#39;</span>npm token<span class="tok-str">&#39;, re: /\b(npm_[A-Za-z0-9]{36})\b/g, confidence: 0.9 },
+  { label: &#39;</span>Stripe secret key<span class="tok-str">&#39;, re: /\b((?:sk|rk)_live_[0-9a-zA-Z]{20,})/g, confidence: 0.9 },
+  { label: &#39;</span>SendGrid API key<span class="tok-str">&#39;, re: /\b(SG\.[\w-]{22}\.[\w-]{43})/g, confidence: 0.9 },
+  {
+    label: &#39;</span>JSON Web Token<span class="tok-str">&#39;,
+    re: /\b(eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{16,})/g,
+    confidence: 0.75,
+  },
+  {
+    label: &#39;</span>private key<span class="tok-str">&#39;,
+    re: /(-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----)/g,
+    confidence: 0.95,
+  },
+  {
+    label: &#39;</span>password <span class="tok-kw">in</span> connection URL<span class="tok-str">&#39;,
+    re: /\b[a-z][a-z0-9+.-]*:\/\/[^\s:@/&#39;</span><span class="tok-str">&quot;`]+:([^\s@/&#39;&quot;</span><span class="tok-str">`]{3,})@[^\s&#39;&quot;`</span>]+/gi,
+    confidence: <span class="tok-num">0</span>.<span class="tok-num">7</span>,
+  },
+];</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Matches unmistakable vendor token prefixes and
+        PEM private key headers: AWS Access Key (<code>AKIA...</code>), GitHub PAT
+        (<code>ghp_</code>, <code>gho_</code>, <code>ghu_</code>, <code>ghs_</code>,
+        <code>ghr_</code>, <code>github_pat_</code>), Stripe live/test keys (<code>sk_live_</code>,
+        <code>rk_live_</code>, <code>sk_test_</code>), Slack tokens (<code>xoxb-</code>,
+        <code>xoxp-</code>, <code>xoxa-</code>, <code>xoxr-</code>), Google API key
+        (<code>AIza...</code>), SendGrid (<code>SG.</code>), OpenAI (<code>sk-</code>), Anthropic
+        (<code>sk-ant-</code>), Private Key PEM headers, JWTs (<code>eyJ...</code>), and URLs with
+        embedded credentials (<code>://user:pass@</code>).
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">const</span> awsKey = <span class="tok-str">&quot;AKIA…[redacted, 20 chars]&quot;</span>; <span class="tok-com">// matches AKIA[0-9A-Z]{16}</span></code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">const</span> awsKey = process.env.AWS_ACCESS_KEY_ID;</code></pre>
+      <p>
+        <strong>Known limitations:</strong> All emitted tokens are redacted via
+        <code>redact()</code>. Custom tokens without a vendor prefix fall through to
+        <code>SECRET_NAME</code> / entropy checks.
+      </p>
+      <h4 id="sec-2-secret-variablekey-name-matcher-secretname-publicname">
+        SEC-2: Secret Variable/Key Name Matcher (<code>SECRET_NAME</code>, <code>PUBLIC_NAME</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a5-hardcoded-secrets.ts</code>](../packages/analysis/src/detection/detectors/a5-hardcoded-secrets.ts#L95-L97)
+        (lines 95–97)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> SECRET_NAME =
+  /(pass(word|wd|phrase)?|pwd|secret|secret(or)?key|api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|auth[_-]?token|access[_-]?token|refresh[_-]?token|bearer[_-]?token|token|credentials?|signing[_-]?key|encryption[_-]?key|session[_-]?secret)$/i;
+<span class="tok-kw">const</span> PUBLIC_NAME = /^(public|pub)|publishable|client[_-]?id$/i;</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Catches generic credentials lacking a vendor
+        prefix (e.g. <code>JWT_SECRET = &quot;...&quot;</code> or
+        <code>dbPassword = &quot;...&quot;</code>), while <code>PUBLIC_NAME</code> excludes
+        non-secret identifiers like <code>publicKey</code>, <code>publishableKey</code>, or
+        <code>clientId</code>.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> jwtSecret = <span class="tok-str">&quot;su…[redacted, 24 chars]&quot;</span>;</code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> clientId = <span class="tok-str">&quot;my-oauth-app-id&quot;</span>; <span class="tok-com">// excluded by PUBLIC_NAME</span></code></pre>
+      <p>
+        <strong>Known limitations:</strong> Requires the value to be a string literal that passes
+        <code>isPlaceholder()</code> and <code>looksNonSecret()</code> filters.
+      </p>
+      <h4
+        id="sec-3-placeholder-non-secret-context-filters-nonsecretcontext-isplaceholder-looksnonsecret"
+      >
+        SEC-3: Placeholder &amp; Non-Secret Context Filters (<code>NON_SECRET_CONTEXT</code>,
+        <code>isPlaceholder</code>, <code>looksNonSecret</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a5-hardcoded-secrets.ts</code>](../packages/analysis/src/detection/detectors/a5-hardcoded-secrets.ts#L99-L117)
+        (lines 99–117)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> NON_SECRET_CONTEXT =
+  /(hash|checksum|integrity|sha\d*|md5|etag|uuid|guid|id|url|uri|href|path|regex|pattern|selector|<span class="tok-kw">class</span>(name)?|style|template|query|sql|label|message|text|title|placeholder|description|name|key[_-]?name|<span class="tok-kw">type</span>)$/i;
+
+<span class="tok-kw">const</span> LOCKFILES = <span class="tok-kw">new</span> Set([
+  <span class="tok-str">&#39;package-lock.json&#39;</span>,
+  <span class="tok-str">&#39;npm-shrinkwrap.json&#39;</span>,
+  <span class="tok-str">&#39;yarn.lock&#39;</span>,
+  <span class="tok-str">&#39;pnpm-lock.yaml&#39;</span>,
+  <span class="tok-str">&#39;composer.lock&#39;</span>,
+  <span class="tok-str">&#39;Gemfile.lock&#39;</span>,
+  <span class="tok-str">&#39;poetry.lock&#39;</span>,
+  <span class="tok-str">&#39;Pipfile.lock&#39;</span>,
+  <span class="tok-str">&#39;go.sum&#39;</span>,
+]);
+
+<span class="tok-kw">const</span> UUID = /^[<span class="tok-num">0</span>-9a-f]{<span class="tok-num">8</span>}-[<span class="tok-num">0</span>-9a-f]{<span class="tok-num">4</span>}-[<span class="tok-num">0</span>-9a-f]{<span class="tok-num">4</span>}-[<span class="tok-num">0</span>-9a-f]{<span class="tok-num">4</span>}-[<span class="tok-num">0</span>-9a-f]{<span class="tok-num">12</span>}$/i;
+<span class="tok-kw">const</span> HASH_SHAPED = /^(?:[<span class="tok-num">0</span>-9a-f]{<span class="tok-num">32</span>}|[<span class="tok-num">0</span>-9a-f]{<span class="tok-num">40</span>}|[<span class="tok-num">0</span>-9a-f]{<span class="tok-num">64</span>}|[<span class="tok-num">0</span>-9a-f]{<span class="tok-num">128</span>})$/i;
+
+<span class="tok-kw">export</span> <span class="tok-kw">function</span> isPlaceholder(value: string): boolean {</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Reduces false positives on
+        <code>.env.example</code> templates, documentation strings
+        (<code>&quot;your-api-key-here&quot;</code>, <code>&quot;changeme&quot;</code>,
+        <code>&quot;xxxx&quot;</code>), UUIDs, hex digests, and non-secret UI labels
+        (<code>passwordLabel</code>, <code>tokenType</code>).
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">const</span> dbPassword = <span class="tok-str">&quot;Pr…[redacted, 16 chars]&quot;</span>;</code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">const</span> dbPassword = <span class="tok-str">&quot;your-password-here&quot;</span>;
+<span class="tok-kw">const</span> passwordLabel = <span class="tok-str">&quot;Enter password&quot;</span>;</code></pre>
+      <p>
+        <strong>Known limitations:</strong> A real secret accidentally containing substrings like
+        <code>example</code> or <code>test</code> could be skipped by <code>isPlaceholder</code>.
+      </p>
+      <h4 id="sec-4-shannon-entropy-high-randomness-check-shannonentropy-ishighentropy">
+        SEC-4: Shannon Entropy High-Randomness Check (<code>shannonEntropy</code>,
+        <code>isHighEntropy</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a5-hardcoded-secrets.ts</code>](../packages/analysis/src/detection/detectors/a5-hardcoded-secrets.ts#L151-L179)
+        (lines 151–179)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">export</span> <span class="tok-kw">function</span> shannonEntropy(s: string): number {
+  <span class="tok-kw">const</span> counts = <span class="tok-kw">new</span> Map&lt;string, number&gt;();
+  <span class="tok-kw">for</span> (<span class="tok-kw">const</span> ch <span class="tok-kw">of</span> s) counts.set(ch, (counts.get(ch) ?? <span class="tok-num">0</span>) + <span class="tok-num">1</span>);
+  <span class="tok-kw">let</span> h = <span class="tok-num">0</span>;
+  <span class="tok-kw">for</span> (<span class="tok-kw">const</span> n <span class="tok-kw">of</span> counts.values()) {
+    <span class="tok-kw">const</span> p = n / s.length;
+    h -= p * Math.log2(p);
+  }
+  <span class="tok-kw">return</span> h;
+}
+
+<span class="tok-kw">function</span> isHighEntropy(s: string, o: Required&lt;SecretsDetectorOptions&gt;): boolean {
+  <span class="tok-kw">if</span> (s.length &lt; o.minEntropyLength || s.length &gt; <span class="tok-num">512</span> || /\s/.test(s)) <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+  <span class="tok-kw">if</span> (UUID.test(s) || HASH_SHAPED.test(s)) <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+  <span class="tok-kw">if</span> (/^[<span class="tok-num">0</span>-9a-f]+$/i.test(s)) <span class="tok-kw">return</span> s.length &gt;= <span class="tok-num">32</span> &amp;&amp; shannonEntropy(s) &gt;= o.hexEntropyThreshold;
+  <span class="tok-kw">if</span> (!/^[A-Za-z0-<span class="tok-num">9</span>+/=_-]+$/.test(s)) <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+  <span class="tok-kw">if</span> (!(/[a-z]/.test(s) &amp;&amp; /[A-Z]/.test(s) &amp;&amp; /\d/.test(s))) <span class="tok-kw">return</span> <span class="tok-kw">false</span>;
+  <span class="tok-kw">return</span> shannonEntropy(s) &gt;= o.entropyThreshold;
+}
+
+<span class="tok-kw">interface</span> Hit {
+  path: string;
+  line: number;
+  value: string;
+  label: string;
+  confidence: number;
+}
+
+<span class="tok-kw">function</span> lastSegment(name: string | <span class="tok-kw">undefined</span>): string {</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Measures character randomness (bits per
+        character) on candidate string literals so low-entropy words
+        (<code>&quot;localhost&quot;</code>, <code>&quot;development&quot;</code>) are ignored while
+        high-entropy random keys are flagged.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">const</span> apiKey = <span class="tok-str">&quot;9f…[redacted, 32 chars]&quot;</span>; <span class="tok-com">// high entropy</span></code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">const</span> apiKey = <span class="tok-str">&quot;aaaaaaaaaaaaaaaaaaaaaaaa&quot;</span>; <span class="tok-com">// low entropy</span></code></pre>
+      <p>
+        <strong>Known limitations:</strong> Base64-encoded non-secret data can have high entropy if
+        assigned to a secret-sounding variable.
+      </p>
+      <h4 id="sec-5-lockfile-exclusions-cryptojwt-key-argument-calls-lockfiles-keyarguments">
+        SEC-5: Lockfile Exclusions &amp; Crypto/JWT Key Argument Calls (<code>LOCKFILES</code>,
+        <code>KEY_ARGUMENTS</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a5-hardcoded-secrets.ts</code>](../packages/analysis/src/detection/detectors/a5-hardcoded-secrets.ts#L102-L112)
+        (lines 102–112)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> LOCKFILES = <span class="tok-kw">new</span> Set([
+  <span class="tok-str">&#39;package-lock.json&#39;</span>,
+  <span class="tok-str">&#39;npm-shrinkwrap.json&#39;</span>,
+  <span class="tok-str">&#39;yarn.lock&#39;</span>,
+  <span class="tok-str">&#39;pnpm-lock.yaml&#39;</span>,
+  <span class="tok-str">&#39;composer.lock&#39;</span>,
+  <span class="tok-str">&#39;Gemfile.lock&#39;</span>,
+  <span class="tok-str">&#39;poetry.lock&#39;</span>,
+  <span class="tok-str">&#39;Pipfile.lock&#39;</span>,
+  <span class="tok-str">&#39;go.sum&#39;</span>,
+]);</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Skips <code>package-lock.json</code>,
+        <code>yarn.lock</code>, <code>pnpm-lock.yaml</code>, etc. (whose SHA-512 integrity hashes
+        look like high-entropy secrets) and <code>.env.example</code>/<code>.env.template</code>
+        files. <code>KEY_ARGUMENTS</code> also inspects <code>jwt.sign(..., secret)</code> and
+        <code>crypto.createHmac(..., key)</code>.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="text"
+      ><code class="language-text">.env: STRIPE_KEY=sk…[redacted, 24 chars]</code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="text"
+      ><code class="language-text">.env.example: STRIPE_KEY=replace_with_your_key</code></pre>
+      <p>
+        <strong>Known limitations:</strong> Custom template filenames like
+        <code>.env.dist</code> are scanned unless their values match <code>isPlaceholder</code>.
+      </p>
+      <h3 id="rule-level-logic">Rule-Level Logic</h3>
+      <ul>
+        <li>
+          Every emitted secret snippet and evidence string is passed through
+          <code>redact()</code> (keeping only the first 4 characters +
+          <code>…[redacted, N chars]</code>).
+        </li>
+        <li>
+          Client-side files (<code>isClientSide()</code>) elevate severity from <code>high</code> to
+          <code>critical</code> because secrets ship to every user’s browser.
+        </li>
+        <li>Test files (<code>isTestPath</code>) get reduced confidence.</li>
+      </ul>
+      <h3 id="coverage-gaps">Coverage Gaps</h3>
+      <p>
+        Cannot detect secrets injected only at runtime via CI/CD or cloud secret managers, nor
+        secrets split across concatenated variables.
+      </p>
+      <hr />
+      <h2 id="a6-weak-crypto">A6-weak-crypto — Weak cryptography</h2>
+      <ul>
+        <li><strong>Rule ID:</strong> <code>A6-weak-crypto</code></li>
+        <li><strong>OWASP Category:</strong> <code>undefined</code></li>
+        <li>
+          <strong>CWE:</strong> CWE-327 (Broken Crypto), CWE-916 (Insufficient Effort Password
+          Hash), CWE-261 (Weak Encoding for Password)
+        </li>
+        <li>
+          <strong>Severity:</strong> <code>high</code> (password hashing / weak cipher) /
+          <code>medium</code> (broken hash) / <code>low</code>
+        </li>
+        <li><strong>Technique Stage:</strong> <code>ast</code></li>
+        <li>
+          <strong>Implementation:</strong>
+          <code>packages/analysis/src/detection/detectors/a6-weak-crypto.ts</code>
+        </li>
+      </ul>
+      <h3 id="overview">Overview</h3>
+      <p>
+        Weak Cryptography covers broken hash algorithms (MD5, SHA-1) used for passwords or
+        integrity, fast/unsalted hashes used for password storage instead of
+        <code>bcrypt</code>/<code>argon2</code>/<code>scrypt</code>, weak ciphers (DES, RC4, ECB
+        mode), and Base64/reversible encoding masquerading as encryption.
+      </p>
+      <h3 id="detection-patterns">Detection Patterns</h3>
+      <h4
+        id="crypto-1-broken-hash-weak-cipher-rules-weakhashes-hashlibrarycalls-weakcipher-cryptojsweak"
+      >
+        CRYPTO-1: Broken Hash &amp; Weak Cipher Rules (<code>WEAK_HASHES</code>,
+        <code>HASH_LIBRARY_CALLS</code>, <code>WEAK_CIPHER</code>, <code>CRYPTOJS_WEAK</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a6-weak-crypto.ts</code>](../packages/analysis/src/detection/detectors/a6-weak-crypto.ts#L40-L59)
+        (lines 40–59)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> WEAK_HASHES = <span class="tok-kw">new</span> Set([<span class="tok-str">&#39;md5&#39;</span>, <span class="tok-str">&#39;md4&#39;</span>, <span class="tok-str">&#39;md2&#39;</span>, <span class="tok-str">&#39;sha1&#39;</span>, <span class="tok-str">&#39;sha-1&#39;</span>, <span class="tok-str">&#39;ripemd&#39;</span>, <span class="tok-str">&#39;ripemd160&#39;</span>]);
+<span class="tok-kw">const</span> HASH_LIBRARY_CALLS: Array&lt;{ pattern: string; algorithm: string }&gt; = [
+  { pattern: <span class="tok-str">&#39;md5&#39;</span>, algorithm: <span class="tok-str">&#39;md5&#39;</span> },
+  { pattern: <span class="tok-str">&#39;sha1&#39;</span>, algorithm: <span class="tok-str">&#39;sha1&#39;</span> },
+  { pattern: <span class="tok-str">&#39;sha256&#39;</span>, algorithm: <span class="tok-str">&#39;sha256&#39;</span> },
+  { pattern: <span class="tok-str">&#39;CryptoJS.MD5&#39;</span>, algorithm: <span class="tok-str">&#39;md5&#39;</span> },
+  { pattern: <span class="tok-str">&#39;CryptoJS.SHA1&#39;</span>, algorithm: <span class="tok-str">&#39;sha1&#39;</span> },
+  { pattern: <span class="tok-str">&#39;CryptoJS.SHA256&#39;</span>, algorithm: <span class="tok-str">&#39;sha256&#39;</span> },
+  { pattern: <span class="tok-str">&#39;CryptoJS.SHA512&#39;</span>, algorithm: <span class="tok-str">&#39;sha512&#39;</span> },
+];
+<span class="tok-kw">const</span> WEAK_CIPHER =
+  /(^|[-_])(des|des3|des-ede3?|3des|rc4|rc2|bf|blowfish|idea|cast5?|seed)([-_]|$)|ecb/i;
+<span class="tok-kw">const</span> CRYPTOJS_WEAK = [
+  <span class="tok-str">&#39;CryptoJS.DES.encrypt&#39;</span>,
+  <span class="tok-str">&#39;CryptoJS.TripleDES.encrypt&#39;</span>,
+  <span class="tok-str">&#39;CryptoJS.RC4.encrypt&#39;</span>,
+  <span class="tok-str">&#39;CryptoJS.Rabbit.encrypt&#39;</span>,
+];
+
+<span class="tok-kw">const</span> CHECKSUM_CONTEXT =</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Flags
+        <code>crypto.createHash(&quot;md5&quot; | &quot;sha1&quot; | ...)</code>,
+        <code>md5(...)</code>/<code>sha1(...)</code> library calls,
+        <code>CryptoJS.MD5</code
+        >/<code>SHA1</code>/<code>DES</code>/<code>RC4</code>/<code>ECB</code>, and Node
+        <code>createCipheriv</code> with <code>des</code>/<code>rc4</code>/<code>bf</code>/<code
+          >ecb</code
+        >
+        ciphers.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">crypto.createHash(<span class="tok-str">&quot;md5&quot;</span>).update(password).digest(<span class="tok-str">&quot;hex&quot;</span>);</code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">await</span> argon2.hash(password);</code></pre>
+      <p>
+        <strong>Known limitations:</strong> JS/TS AST only. Non-password checksums (<code
+          >CHECKSUM_CONTEXT</code
+        >
+        / <code>FILE_INPUT</code>) are excluded or downgraded.
+      </p>
+      <h4 id="crypto-2-password-context-heuristic-passwordish-shortpasswordish">
+        CRYPTO-2: Password Context Heuristic (<code>PASSWORDISH</code>,
+        <code>SHORT_PASSWORDISH</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a6-weak-crypto.ts</code>](../packages/analysis/src/detection/detectors/a6-weak-crypto.ts#L32-L33)
+        (lines 32–33)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> PASSWORDISH = /(pass(word|wd|phrase)?|pwd|secret|credentials?)$/i;
+<span class="tok-kw">const</span> SHORT_PASSWORDISH = /(^|[._])(pw|pin|otp)$/i;</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Detects when a fast hash (<code>sha256</code>,
+        <code>sha512</code>, <code>md5</code>, <code>sha1</code>) is applied to a password variable
+        (<code>password</code>, <code>passwd</code>, <code>pwd</code>, <code>pin</code>,
+        <code>otp</code>, <code>secret</code>). Even SHA-256 is too fast for passwords (CWE-916) and
+        must be replaced with <code>argon2</code>, <code>bcrypt</code>, or <code>scrypt</code>.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">const</span> hash = crypto.createHash(<span class="tok-str">&quot;sha256&quot;</span>).update(userPassword).digest(<span class="tok-str">&quot;hex&quot;</span>);</code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">const</span> hash = <span class="tok-kw">await</span> bcrypt.hash(userPassword, <span class="tok-num">12</span>);</code></pre>
+      <p>
+        <strong>Known limitations:</strong> Relies on identifier/context naming around the hash
+        call.
+      </p>
+      <h4
+        id="crypto-3-base64-encoding-used-for-passwords-or-encryption-encodingcalls-encryptioncontext"
+      >
+        CRYPTO-3: Base64 / Encoding Used for Passwords or Encryption (<code>ENCODING_CALLS</code>,
+        <code>ENCRYPTION_CONTEXT</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a6-weak-crypto.ts</code>](../packages/analysis/src/detection/detectors/a6-weak-crypto.ts#L69-L74)
+        (lines 69–74)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> ENCODING_CALLS = [
+  <span class="tok-str">&#39;btoa&#39;</span>, <span class="tok-str">&#39;atob&#39;</span>, <span class="tok-str">&#39;window.btoa&#39;</span>, <span class="tok-str">&#39;window.atob&#39;</span>, <span class="tok-str">&#39;base64.encode&#39;</span>, <span class="tok-str">&#39;base64.decode&#39;</span>, <span class="tok-str">&#39;Base64.encode&#39;</span>,
+  <span class="tok-str">&#39;Base64.decode&#39;</span>, <span class="tok-str">&#39;base64url.encode&#39;</span>, <span class="tok-str">&#39;base64url.decode&#39;</span>, <span class="tok-str">&#39;z85.encode&#39;</span>, <span class="tok-str">&#39;z85.decode&#39;</span>, <span class="tok-str">&#39;rot13&#39;</span>,
+  <span class="tok-str">&#39;str_rot13&#39;</span>, <span class="tok-str">&#39;CryptoJS.enc.Base64.stringify&#39;</span>, <span class="tok-str">&#39;CryptoJS.enc.Base64.parse&#39;</span>, <span class="tok-str">&#39;hex.encode&#39;</span>, <span class="tok-str">&#39;hex.decode&#39;</span>,
+]; <span class="tok-com">// prettier-ignore</span>
+<span class="tok-kw">const</span> ENCRYPTION_CONTEXT = /(en|de)crypt|cipher|obfusc|coupon/i;</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Flags <code>btoa</code>, <code>atob</code>,
+        <code>Buffer.from(..., &quot;base64&quot;)</code>, or <code>encodeURIComponent</code> when
+        used in password storage or encryption contexts (CWE-261), since Base64 is reversible
+        encoding, not encryption.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">const</span> encryptedPassword = Buffer.<span class="tok-kw">from</span>(password).toString(<span class="tok-str">&quot;base64&quot;</span>);</code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">const</span> iv = crypto.randomBytes(<span class="tok-num">16</span>);
+crypto.createCipheriv(<span class="tok-str">&quot;aes-256-gcm&quot;</span>, keyFromEnv, iv);</code></pre>
+      <p>
+        <strong>Known limitations:</strong> Only triggers when <code>ENCRYPTION_CONTEXT</code> or
+        <code>PASSWORDISH</code> signals are present.
+      </p>
+      <h3 id="rule-level-logic">Rule-Level Logic</h3>
+      <ul>
+        <li>
+          Elevates <code>CWE-916</code> (<code>high</code>) when weak or fast hashing is used in a
+          password context.
+        </li>
+        <li>
+          Suppresses non-security file checksums via
+          <code>isChecksumUse()</code> (<code>CHECKSUM_CONTEXT</code>, <code>FILE_INPUT</code>).
+        </li>
+      </ul>
+      <h3 id="coverage-gaps">Coverage Gaps</h3>
+      <p>
+        Only analyzes JS/TS files; cannot verify key lengths stored in external KMS or TLS cipher
+        suites configured on a load balancer.
+      </p>
+      <hr />
+      <h2 id="a8-access-control">
+        A8-broken-access-control — Broken access control / IDOR (candidate)
+      </h2>
+      <ul>
+        <li><strong>Rule ID:</strong> <code>A8-broken-access-control</code></li>
+        <li><strong>OWASP Category:</strong> <code>undefined</code></li>
+        <li>
+          <strong>CWE:</strong> CWE-862 (Missing Authorization), CWE-639 (Authorization Bypass
+          Through User-Controlled Key / IDOR)
+        </li>
+        <li><strong>Severity:</strong> <code>high</code></li>
+        <li><strong>Technique Stage:</strong> <code>dataflow</code></li>
+        <li>
+          <strong>Implementation:</strong>
+          <code>packages/analysis/src/detection/detectors/a8-access-control.ts</code>
+        </li>
+      </ul>
+      <h3 id="overview">Overview</h3>
+      <p>
+        Broken Access Control occurs when sensitive routes (mutations, admin paths, or user-scoped
+        lookups) lack authentication middleware or ownership/authorization checks, enabling
+        privilege escalation or IDOR (Insecure Direct Object Reference).
+      </p>
+      <h3 id="detection-patterns">Detection Patterns</h3>
+      <h4 id="bac-1-db-lookup-write-sinks-keylookups-wherelookups-writes">
+        BAC-1: DB Lookup &amp; Write Sinks (<code>KEY_LOOKUPS</code>, <code>WHERE_LOOKUPS</code>,
+        <code>WRITES</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a8-access-control.ts</code>](../packages/analysis/src/detection/detectors/a8-access-control.ts#L33-L45)
+        (lines 33–45)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> KEY_LOOKUPS = <span class="tok-kw">new</span> Set([
+  <span class="tok-str">&#39;findByPk&#39;</span>,
+  <span class="tok-str">&#39;findById&#39;</span>,
+  <span class="tok-str">&#39;findByIdAndUpdate&#39;</span>,
+  <span class="tok-str">&#39;findByIdAndDelete&#39;</span>,
+  <span class="tok-str">&#39;findByIdAndRemove&#39;</span>,
+]);
+<span class="tok-kw">const</span> WHERE_LOOKUPS = <span class="tok-kw">new</span> Set([
+  <span class="tok-str">&#39;findOne&#39;</span>, <span class="tok-str">&#39;findAll&#39;</span>, <span class="tok-str">&#39;findOneBy&#39;</span>, <span class="tok-str">&#39;findBy&#39;</span>, <span class="tok-str">&#39;update&#39;</span>, <span class="tok-str">&#39;destroy&#39;</span>, <span class="tok-str">&#39;delete&#39;</span>, <span class="tok-str">&#39;deleteOne&#39;</span>,
+  <span class="tok-str">&#39;deleteMany&#39;</span>, <span class="tok-str">&#39;updateOne&#39;</span>, <span class="tok-str">&#39;updateMany&#39;</span>, <span class="tok-str">&#39;findOneAndUpdate&#39;</span>, <span class="tok-str">&#39;findOneAndDelete&#39;</span>,
+  <span class="tok-str">&#39;findOneAndRemove&#39;</span>, <span class="tok-str">&#39;remove&#39;</span>, <span class="tok-str">&#39;count&#39;</span>,
+]); <span class="tok-com">// prettier-ignore</span>
+<span class="tok-kw">const</span> WRITES = <span class="tok-kw">new</span> Set([</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Identifies Mongoose, Prisma, Sequelize, and
+        TypeORM record lookups/mutations (<code>findById</code>, <code>findUnique</code>,
+        <code>findFirst</code>, <code>findOne</code>, <code>update</code>, <code>delete</code>,
+        etc.) inside route handlers so ownership/IDOR checks can be verified.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">app.get(<span class="tok-str">&quot;/api/orders/:id&quot;</span>, requireAuth, (req, res) =&gt; Order.findById(req.params.id));</code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">app.get(<span class="tok-str">&quot;/api/orders/:id&quot;</span>, requireAuth, (req, res) =&gt; Order.findOne({ _id: req.params.id, userId: req.user.id }));</code></pre>
+      <p><strong>Known limitations:</strong> JS/TS Express &amp; NestJS routes only.</p>
+      <h4 id="bac-2-idor-ownership-identity-matchers-ownerkey-ownedfk-ownershipcheck-sensitivepath">
+        BAC-2: IDOR Ownership &amp; Identity Matchers (<code>OWNER_KEY</code>,
+        <code>OWNED_FK</code>, <code>OWNERSHIP_CHECK</code>, <code>SENSITIVE_PATH</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a8-access-control.ts</code>](../packages/analysis/src/detection/detectors/a8-access-control.ts#L56-L66)
+        (lines 56–66)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> CLIENT_INPUT = /^(req|request|ctx)\.(params|query|body)(\.|$)/;
+<span class="tok-kw">const</span> ID_KEY = /^(id|_id|[A-Za-z]+Id)$/;
+<span class="tok-kw">const</span> OWNER_KEY =
+  /^(UserId|userId|user_id|ownerId|owner|createdBy|AccountId|accountId|CustomerId|customerId)$/;
+<span class="tok-kw">const</span> OWNED_FK =
+  /^(Basket|Order|Card|Address|Wallet|Account|Payment|Cart|Invoice|Profile|Delivery|Document|Message)Id$/i;
+<span class="tok-kw">const</span> IDENTITY_TEXT =
+  /req\.(user|session|auth)\b|res\.locals\.(user|auth)|currentUser|loggedInUser|authenticatedUser|authUser|session\.user|authenticatedUsers/;
+<span class="tok-kw">const</span> OWNERSHIP_CHECK =
+  /(UserId|userId|ownerId|owner|createdBy)\b[^;\n]{<span class="tok-num">0</span>,<span class="tok-num">80</span>}(===|!==|==|!=)[^;\n]{<span class="tok-num">0</span>,<span class="tok-num">80</span>}(req\.(user|session|auth)|loggedInUser|currentUser|authenticatedUser)|(req\.(user|session|auth)|loggedInUser|currentUser|authenticatedUser)[^;\n]{<span class="tok-num">0</span>,<span class="tok-num">80</span>}(===|!==|==|!=)[^;\n]{<span class="tok-num">0</span>,<span class="tok-num">80</span>}(UserId|userId|ownerId|owner)/;
+<span class="tok-kw">const</span> SENSITIVE_PATH =</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Flags routes taking a client-controlled
+        <code>id</code> (<code>CLIENT_INPUT</code> + <code>ID_KEY</code>) or touching
+        <code>SENSITIVE_PATH</code> (<code>/admin</code>, <code>/internal</code>,
+        <code>/users</code>, <code>/billing</code>, etc.) without an
+        <code>OWNERSHIP_CHECK</code> comparing the record’s <code>OWNER_KEY</code>/<code
+          >OWNED_FK</code
+        >
+        against <code>IDENTITY_TEXT</code> (<code>req.user</code>, <code>currentUser</code>, etc.).
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">app.delete(<span class="tok-str">&quot;/api/users/:id&quot;</span>, deleteUser); <span class="tok-com">// missing auth &amp; ownership check</span></code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">app.delete(<span class="tok-str">&quot;/api/users/:id&quot;</span>, requireAuth, requireRole(<span class="tok-str">&quot;admin&quot;</span>), deleteUser);</code></pre>
+      <p>
+        <strong>Known limitations:</strong> Cannot verify ownership checks hidden inside database
+        row-level security (RLS) policies or separate service layers.
+      </p>
+      <h3 id="rule-level-logic">Rule-Level Logic</h3>
+      <ul>
+        <li>
+          Uses <code>buildRouteTable()</code> for Express and NestJS apps, checking router-level
+          <code>router.use(auth)</code> as well as route-level middleware and inline
+          <code>req.user</code> checks.
+        </li>
+        <li>
+          Marks findings with lower confidence when project-wide middleware could not be resolved
+          statically.
+        </li>
+      </ul>
+      <h3 id="coverage-gaps">Coverage Gaps</h3>
+      <p>
+        Cannot verify business-logic authorization rules (e.g. &quot;managers can only edit
+        employees in their own department&quot;).
+      </p>
+      <hr />
+      <h2 id="a9-mass-assignment">A9-mass-assignment — Mass assignment / over-selection</h2>
+      <ul>
+        <li><strong>Rule ID:</strong> <code>A9-mass-assignment</code></li>
+        <li><strong>OWASP Category:</strong> <code>undefined</code></li>
+        <li>
+          <strong>CWE:</strong> CWE-915 (Improperly Controlled Modification of
+          Dynamically-Determined Object Attributes), CWE-213
+        </li>
+        <li><strong>Severity:</strong> <code>high</code></li>
+        <li><strong>Technique Stage:</strong> <code>dataflow</code></li>
+        <li>
+          <strong>Implementation:</strong>
+          <code>packages/analysis/src/detection/detectors/a9-mass-assignment.ts</code>
+        </li>
+      </ul>
+      <h3 id="overview">Overview</h3>
+      <p>
+        Mass Assignment occurs when an API handler passes <code>req.body</code> (or an unfiltered
+        spread <code>{ ...req.body }</code>) directly into an ORM <code>.create()</code>,
+        <code>.update()</code>, or <code>Object.assign(user, req.body)</code>. Attackers can supply
+        extra fields like <code>role: &quot;admin&quot;</code> or <code>isAdmin: true</code> to
+        escalate privileges.
+      </p>
+      <h3 id="detection-patterns">Detection Patterns</h3>
+      <h4 id="mass-1-orm-write-merge-sinks-writemethods-selectorfirst-mergecalls">
+        MASS-1: ORM Write &amp; Merge Sinks (<code>WRITE_METHODS</code>,
+        <code>SELECTOR_FIRST</code>, <code>MERGE_CALLS</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a9-mass-assignment.ts</code>](../packages/analysis/src/detection/detectors/a9-mass-assignment.ts#L38-L59)
+        (lines 38–59)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> WRITE_METHODS = <span class="tok-kw">new</span> Set([
+  <span class="tok-str">&#39;create&#39;</span>, <span class="tok-str">&#39;build&#39;</span>, <span class="tok-str">&#39;bulkCreate&#39;</span>, <span class="tok-str">&#39;update&#39;</span>, <span class="tok-str">&#39;upsert&#39;</span>, <span class="tok-str">&#39;insert&#39;</span>, <span class="tok-str">&#39;insertOne&#39;</span>, <span class="tok-str">&#39;insertMany&#39;</span>,
+  <span class="tok-str">&#39;updateOne&#39;</span>, <span class="tok-str">&#39;updateMany&#39;</span>, <span class="tok-str">&#39;findOneAndUpdate&#39;</span>, <span class="tok-str">&#39;findByIdAndUpdate&#39;</span>, <span class="tok-str">&#39;replaceOne&#39;</span>, <span class="tok-str">&#39;set&#39;</span>,
+]); <span class="tok-com">// prettier-ignore</span>
+<span class="tok-kw">const</span> SELECTOR_FIRST = <span class="tok-kw">new</span> Set([
+  <span class="tok-str">&#39;update&#39;</span>,
+  <span class="tok-str">&#39;updateOne&#39;</span>,
+  <span class="tok-str">&#39;updateMany&#39;</span>,
+  <span class="tok-str">&#39;findOneAndUpdate&#39;</span>,
+  <span class="tok-str">&#39;findByIdAndUpdate&#39;</span>,
+  <span class="tok-str">&#39;replaceOne&#39;</span>,
+]);
+<span class="tok-kw">const</span> MERGE_CALLS = [
+  <span class="tok-str">&#39;Object.assign&#39;</span>,
+  <span class="tok-str">&#39;_.assign&#39;</span>,
+  <span class="tok-str">&#39;_.merge&#39;</span>,
+  <span class="tok-str">&#39;_.extend&#39;</span>,
+  <span class="tok-str">&#39;lodash.merge&#39;</span>,
+  <span class="tok-str">&#39;merge&#39;</span>,
+  <span class="tok-str">&#39;extend&#39;</span>,
+];
+<span class="tok-kw">const</span> WHOLE_REQUEST = /^(req|request)\.(body|query)$|^ctx\.request\.body$/;</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Targets Prisma (<code>create</code>,
+        <code>update</code>, <code>upsert</code>), Mongoose/Sequelize (<code>create</code>,
+        <code>update</code>, <code>findByIdAndUpdate</code>, <code>findOneAndUpdate</code>), TypeORM
+        (<code>save</code>, <code>insert</code>), and <code>Object.assign</code> /
+        <code>_.merge</code> when handed an unfiltered
+        <code>WHOLE_REQUEST</code> (<code>req.body</code>, <code>req.query</code>,
+        <code>ctx.request.body</code>).
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">await</span> User.findByIdAndUpdate(req.user.id, req.body);</code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">const</span> { name, bio } = req.body;
+<span class="tok-kw">await</span> User.findByIdAndUpdate(req.user.id, { name, bio });</code></pre>
+      <p><strong>Known limitations:</strong> JS/TS AST only.</p>
+      <h4
+        id="mass-2-privilegedsensitive-fields-validation-allowlists-privileged-sensitive-validationmw-validationinhandler-selectionkeys"
+      >
+        MASS-2: Privileged/Sensitive Fields &amp; Validation Allowlists (<code>PRIVILEGED</code>,
+        <code>SENSITIVE</code>, <code>VALIDATION_MW</code>, <code>VALIDATION_IN_HANDLER</code>,
+        <code>SELECTION_KEYS</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a9-mass-assignment.ts</code>](../packages/analysis/src/detection/detectors/a9-mass-assignment.ts#L61-L68)
+        (lines 61–68)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> PRIVILEGED =
+  /^(role|roles|isAdmin|admin|is_admin|isStaff|permissions?|privileges?|accessLevel|UserId|userId|ownerId|price|balance|credit|walletBalance|discount|deluxeToken|totpSecret|isVerified|emailVerified|approved|isActive)$/;
+<span class="tok-kw">const</span> SENSITIVE =
+  /^(password|passwordHash|hash|salt|token|secret|totpSecret|apiKey|deluxeToken|resetToken|refreshToken)$/i;
+<span class="tok-kw">const</span> VALIDATION_MW = /validat|celebrate|zod|joi|yup|schema|checkSchema|express-validator|body\(/i;
+<span class="tok-kw">const</span> VALIDATION_IN_HANDLER =
+  /\.(parse|safeParse|validate|validateAsync|validateSync|assert)\(\s*req\.body|validationResult\(\s*req\s*\)|matchedData\(\s*req/;
+<span class="tok-kw">const</span> SELECTION_KEYS = <span class="tok-kw">new</span> Set([<span class="tok-str">&#39;attributes&#39;</span>, <span class="tok-str">&#39;select&#39;</span>, <span class="tok-str">&#39;projection&#39;</span>, <span class="tok-str">&#39;fields&#39;</span>]);</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Recognizes
+        <code>role</code>/<code>isAdmin</code>/<code>permissions</code> (<code>PRIVILEGED</code>)
+        and password/token fields (<code>SENSITIVE</code>) on discovered ORM models
+        (<code>modelFields()</code>), and suppresses alerts when <code>req.body</code> is validated
+        via Zod/Joi/Yup/celebrate/express-validator (<code>VALIDATION_MW</code> /
+        <code>VALIDATION_IN_HANDLER</code>) or projected via <code>SELECTION_KEYS</code>.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">await</span> prisma.user.create({ data: req.body });</code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">const</span> data = UpdateProfileSchema.parse(req.body);
+<span class="tok-kw">await</span> prisma.user.update({ where: { id }, data });</code></pre>
+      <p>
+        <strong>Known limitations:</strong> Validation performed in an unrelated helper file not
+        linked in the route middleware chain may not be seen.
+      </p>
+      <h3 id="rule-level-logic">Rule-Level Logic</h3>
+      <ul>
+        <li>
+          Uses Babel AST in JS/TS to inspect ORM calls and spread/merge arguments, respecting
+          <code>VALIDATION_MW</code>, <code>VALIDATION_IN_HANDLER</code>, and explicit
+          destructuring.
+        </li>
+      </ul>
+      <h3 id="coverage-gaps">Coverage Gaps</h3>
+      <p>Only analyzes JS/TS files; cannot inspect database triggers or non-JS ORM models.</p>
+      <hr />
+      <h2 id="a10-missing-csrf">A10-missing-csrf — Missing CSRF protection</h2>
+      <ul>
+        <li><strong>Rule ID:</strong> <code>A10-missing-csrf</code></li>
+        <li><strong>OWASP Category:</strong> <code>undefined</code></li>
+        <li><strong>CWE:</strong> CWE-352 (Cross-Site Request Forgery)</li>
+        <li><strong>Severity:</strong> <code>medium</code></li>
+        <li><strong>Technique Stage:</strong> <code>config</code></li>
+        <li>
+          <strong>Implementation:</strong>
+          <code>packages/analysis/src/detection/detectors/a10-missing-csrf.ts</code>
+        </li>
+      </ul>
+      <h3 id="overview">Overview</h3>
+      <p>
+        Cross-Site Request Forgery (CSRF) happens when a server authenticates state-changing
+        requests (<code>POST</code>, <code>PUT</code>, <code>PATCH</code>, <code>DELETE</code>)
+        using ambient cookies without validating an anti-CSRF token or enforcing
+        <code>SameSite=Lax</code>/<code>Strict</code> cookies.
+      </p>
+      <h3 id="detection-patterns">Detection Patterns</h3>
+      <h4
+        id="csrf-1-cookiesession-auth-infrastructure-matchers-sessioninchain-infra-sessioninhandler-cookietokeninhandler"
+      >
+        CSRF-1: Cookie/Session Auth &amp; Infrastructure Matchers (<code>SESSION_IN_CHAIN</code>,
+        <code>INFRA</code>, <code>SESSION_IN_HANDLER</code>, <code>COOKIE_TOKEN_IN_HANDLER</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a10-missing-csrf.ts</code>](../packages/analysis/src/detection/detectors/a10-missing-csrf.ts#L24-L27)
+        (lines 24–27)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> SESSION_IN_CHAIN = /session|isAuthenticated|ensureLoggedIn|requireLogin|loggedIn|passport/i;
+<span class="tok-kw">const</span> INFRA = /^((express)?[sS]ession|cookieSession|passport\.(initialize|session))\s*\(/;
+<span class="tok-kw">const</span> SESSION_IN_HANDLER = /req\.session\b/;
+<span class="tok-kw">const</span> COOKIE_TOKEN_IN_HANDLER = /req\.(cookies|signedCookies)\.(\w+)/;</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Identifies cookie/session-authenticated
+        state-changing routes in <code>buildRouteTable()</code> (<code>express-session</code>,
+        <code>cookieSession</code>, <code>passport.session</code>, <code>req.session</code>,
+        <code>req.cookies.*</code>) that lack <code>CSRF_MW</code> middleware and do not set
+        <code>SameSite=Lax</code> or <code>SameSite=Strict</code>.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">app.use(session({ secret: process.env.S, cookie: { sameSite: <span class="tok-str">&quot;none&quot;</span> } }));
+app.post(<span class="tok-str">&quot;/transfer&quot;</span>, transferHandler);</code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">app.use(session({ secret: process.env.S, cookie: { sameSite: <span class="tok-str">&quot;lax&quot;</span>, httpOnly: <span class="tok-kw">true</span> } }));
+app.use(doubleCsrfProtection);</code></pre>
+      <p>
+        <strong>Known limitations:</strong> Pure JSON APIs authenticated exclusively via
+        <code>Authorization: Bearer ...</code> headers are exempt.
+      </p>
+      <h3 id="rule-level-logic">Rule-Level Logic</h3>
+      <ul>
+        <li>
+          Correlates <code>routeTable.sessionSameSite</code> and per-cookie
+          <code>res.cookie(..., { sameSite })</code> calls across JS/TS files with
+          <code>CSRF_MW</code> so <code>SameSite=Lax/Strict</code> or bearer-token APIs are not
+          falsely flagged.
+        </li>
+      </ul>
+      <h3 id="coverage-gaps">Coverage Gaps</h3>
+      <p>
+        Only analyzes JS/TS Express/NestJS routes; cannot verify custom <code>Origin</code>/<code
+          >Referer</code
+        >
+        checks enforced by an API gateway.
+      </p>
+      <hr />
+      <h2 id="a7-sensitive-file-exposure">
+        A7-sensitive-file-exposure — Sensitive or backup file exposure
+      </h2>
+      <ul>
+        <li><strong>Rule ID:</strong> <code>A7-sensitive-file-exposure</code></li>
+        <li><strong>OWASP Category:</strong> <code>undefined</code></li>
+        <li>
+          <strong>CWE:</strong> CWE-538 (Insertion of Sensitive Info into Externally-Accessible
+          File), CWE-548 (Directory Listing), CWE-22 (Path Traversal), CWE-359 (Exposure of Private
+          Personal Info)
+        </li>
+        <li><strong>Severity:</strong> <code>high</code> / <code>medium</code></li>
+        <li><strong>Technique Stage:</strong> <code>config</code></li>
+        <li>
+          <strong>Implementation:</strong>
+          <code>packages/analysis/src/detection/detectors/a7-sensitive-file-exposure.ts</code>
+        </li>
+      </ul>
+      <h3 id="overview">Overview</h3>
+      <p>
+        Detects secrets/configuration files placed inside web-served folders (<code>public/</code>,
+        <code>static/</code>), unignored <code>.env</code> or private key files committed to the
+        repo, static middleware mounting parent/root directories, and suffix-only path filters on
+        file-download routes (CWE-22).
+      </p>
+      <h3 id="detection-patterns">Detection Patterns</h3>
+      <h4 id="file-1-sensitive-files-backup-extensions-sensitivefiles">
+        FILE-1: Sensitive Files &amp; Backup Extensions (<code>SENSITIVE_FILES</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a7-sensitive-file-exposure.ts</code>](../packages/analysis/src/detection/detectors/a7-sensitive-file-exposure.ts#L38-L95)
+        (lines 38–95)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> SENSITIVE_FILES: SensitiveKind[] = [
+  {
+    label: <span class="tok-str">&#39;backup file&#39;</span>,
+    re: /\.(bak|old|orig|backup|bkp|swp|save|tmp)$|~$|\.(bak|old)\.[^/]+$/i,
+    severity: <span class="tok-str">&#39;high&#39;</span>,
+    confidence: <span class="tok-num">0</span>.<span class="tok-num">85</span>,
+  },
+  {
+    label: <span class="tok-str">&#39;database dump&#39;</span>,
+    re: /\.(sql|sqlite3?|db|dump|mdb)$|(^|\/)dump[^/]*$/i,
+    severity: <span class="tok-str">&#39;high&#39;</span>,
+    confidence: <span class="tok-num">0</span>.<span class="tok-num">8</span>,
+  },
+  {
+    label: <span class="tok-str">&#39;infrastructure-as-code&#39;</span>,
+    re: /\.(tf|tfvars|tfstate)$|(^|\/)(docker-compose[^/]*|Dockerfile[^/]*)$/i,
+    severity: <span class="tok-str">&#39;high&#39;</span>,
+    confidence: <span class="tok-num">0</span>.<span class="tok-num">8</span>,
+  },
+  {
+    label: <span class="tok-str">&#39;environment/config file&#39;</span>,
+    re: /(^|\/)\.env[^/]*$|(^|\/)\.(npmrc|htpasswd|htaccess|git-credentials)$|(^|\/)(config|settings|secrets?)\.(json|ya?ml|ini)$/i,
+    severity: <span class="tok-str">&#39;high&#39;</span>,
+    confidence: <span class="tok-num">0</span>.<span class="tok-num">85</span>,
+  },
+  {
+    label: <span class="tok-str">&#39;key or certificate&#39;</span>,
+    re: /\.(pem|key|p12|pfx|jks|keystore|crt)$|(^|\/)id_(rsa|dsa|ecdsa|ed25519)[^/]*$/i,
+    severity: <span class="tok-str">&#39;high&#39;</span>,
+    confidence: <span class="tok-num">0</span>.<span class="tok-num">85</span>,
+  },
+  {
+    label: <span class="tok-str">&#39;credential store&#39;</span>,
+    re: /\.(kdbx|kdb|keychain|psafe3)$/i,
+    severity: <span class="tok-str">&#39;high&#39;</span>,
+    confidence: <span class="tok-num">0</span>.<span class="tok-num">85</span>,
+  },
+  {
+    label: <span class="tok-str">&#39;source control metadata&#39;</span>,
+    re: /(^|\/)\.(git|svn|hg)\<span class="tok-com">//,</span>
+    severity: <span class="tok-str">&#39;high&#39;</span>,
+    confidence: <span class="tok-num">0</span>.<span class="tok-num">85</span>,
+  },
+  {
+    label: <span class="tok-str">&#39;compiled source / log&#39;</span>,
+    re: /\.(pyc|<span class="tok-kw">class</span>|log)$/i,
+    severity: <span class="tok-str">&#39;medium&#39;</span>,
+    confidence: <span class="tok-num">0</span>.<span class="tok-num">6</span>,
+  },
+  {
+    label: <span class="tok-str">&#39;possibly confidential document&#39;</span>,
+    re: /(confidential|acquisition|internal|secret|private|salar(y|ies)|payroll|password|credential|invoice|contract)[^/]*\.(md|pdf|docx?|xlsx?|txt|csv)$/i,
+    severity: <span class="tok-str">&#39;high&#39;</span>,
+    confidence: <span class="tok-num">0</span>.<span class="tok-num">55</span>,
+  },
+];
+
+<span class="tok-kw">const</span> STATIC_CALLS = [<span class="tok-str">&#39;express.static&#39;</span>, <span class="tok-str">&#39;serveStatic&#39;</span>, <span class="tok-str">&#39;serve-static&#39;</span>, <span class="tok-str">&#39;koaStatic&#39;</span>, <span class="tok-str">&#39;serve&#39;</span>];</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Catalogs high-risk files across categories:
+        <code>.env</code> files, private keys/keystores (<code>*.pem</code>, <code>*.key</code>,
+        <code>id_rsa</code>),
+        <code>.npmrc</code>/<code>.pypirc</code>/<code>.netrc</code>/<code>.htpasswd</code>,
+        <code>.git/</code> metadata, SQL/database dumps (<code>*.sql</code>, <code>*.sqlite</code>,
+        <code>*.db</code>), backup files (<code>*.bak</code>, <code>*.old</code>,
+        <code>*.orig</code>, <code>*.swp</code>), and source maps (<code>*.map</code>) when exposed
+        via static serving or missing <code>.gitignore</code> rules.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="text"
+      ><code class="language-text">public/.env.local  (both env and static-served)</code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="text"
+      ><code class="language-text">.env.local (outside static-served, listed in .gitignore)</code></pre>
+      <p>
+        <strong>Known limitations:</strong> Relies on <code>SERVED_DIRS</code> and
+        <code>STATIC_CALLS</code> (<code>express.static</code>, <code>serveStatic</code>,
+        <code>koaStatic</code>, <code>serve</code>) to determine web-exposed roots.
+      </p>
+      <h4 id="file-2-suffix-only-path-traversal-filter-suffixfilter-on-sendfiledownload">
+        FILE-2: Suffix-Only Path Traversal Filter (<code>SUFFIX_FILTER</code> on
+        <code>sendFile</code>/<code>download</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a7-sensitive-file-exposure.ts</code>](../packages/analysis/src/detection/detectors/a7-sensitive-file-exposure.ts#L96-L97)
+        (lines 96–97)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> SEND_FILE_METHODS = <span class="tok-kw">new</span> Set([<span class="tok-str">&#39;sendFile&#39;</span>, <span class="tok-str">&#39;download&#39;</span>, <span class="tok-str">&#39;sendfile&#39;</span>]);
+<span class="tok-kw">const</span> SUFFIX_FILTER =</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Checks for naive suffix-only checks
+        (<code>endsWith(&quot;.pdf&quot;)</code>) on <code>res.sendFile</code> /
+        <code>res.download</code> / <code>res.sendfile</code> without <code>path.resolve</code> +
+        <code>startsWith(baseDir)</code> containment (CWE-22).
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">if</span> (req.query.file.endsWith(<span class="tok-str">&quot;.pdf&quot;</span>)) res.sendFile(req.query.file);</code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">const</span> safe = path.resolve(BASE_DIR, path.basename(req.query.file));
+<span class="tok-kw">if</span> (safe.startsWith(BASE_DIR + path.sep)) res.sendFile(safe);</code></pre>
+      <p>
+        <strong>Known limitations:</strong> Does <strong>not</strong> implement a general
+        <code>fs.readFile</code> / <code>fs.writeFile</code> path traversal detector across
+        arbitrary file APIs—specifically targets <code>sendFile</code> / <code>download</code> /
+        <code>sendfile</code> suffix-filter patterns.
+      </p>
+      <h3 id="rule-level-logic">Rule-Level Logic</h3>
+      <ul>
+        <li>
+          Consumes <code>ctx.configPaths</code> and <code>ctx.allFiles</code> from the Profiler plus
+          <code>.gitignore</code> and Babel AST checks on Express/Koa static/file-send routes.
+        </li>
+      </ul>
+      <h3 id="coverage-gaps">Coverage Gaps</h3>
+      <p>Cannot verify web server (Nginx/S3/Cloudflare) rules hosted outside the repository.</p>
+      <hr />
+      <h2 id="a11-vulnerable-deps">A11-vulnerable-deps — Vulnerable or typosquatted dependency</h2>
+      <ul>
+        <li><strong>Rule ID:</strong> <code>A11-vulnerable-deps</code></li>
+        <li><strong>OWASP Category:</strong> <code>undefined</code></li>
+        <li>
+          <strong>CWE:</strong> CWE-1395 (Dependency on Vulnerable Third-Party Component), CWE-1104
+          (Unmaintained Third-Party Components), CWE-1357 (Reliance on Insufficiently Trustworthy
+          Component)
+        </li>
+        <li>
+          <strong>Severity:</strong> <code>critical</code> / <code>high</code> /
+          <code>medium</code> / <code>low</code>
+        </li>
+        <li><strong>Technique Stage:</strong> <code>dependency</code></li>
+        <li>
+          <strong>Implementation:</strong>
+          <code>packages/analysis/src/detection/detectors/a11-vulnerable-deps.ts</code>
+        </li>
+      </ul>
+      <h3 id="overview">Overview</h3>
+      <p>
+        Vulnerable Dependencies checks project manifests (<code>package.json</code>,
+        <code>requirements.txt</code>, <code>composer.json</code>, <code>Gemfile</code>,
+        <code>go.mod</code>, <code>pom.xml</code>, etc.) and lockfiles against an offline snapshot
+        of known CVEs, End-of-Life (EOL) packages, and potential typosquatting packages.
+      </p>
+      <h3 id="detection-patterns">Detection Patterns</h3>
+      <h4 id="deps-1-offline-advisory-eol-snapshot-lookup-advisorysnapshot-8-entries">
+        DEPS-1: Offline Advisory &amp; EOL Snapshot Lookup (<code>ADVISORY_SNAPSHOT</code> — 8
+        entries)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/deps/advisory-snapshot.ts</code>](../packages/analysis/src/deps/advisory-snapshot.ts#L16-L17)
+        (lines 16–17)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">export</span> <span class="tok-kw">const</span> ADVISORY_SNAPSHOT: Advisory[] = [
+  {</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Matches installed/declared versions against
+        bundled CVEs and EOL entries (<code>kind: &quot;eol&quot;</code>) in
+        <code>ADVISORY_SNAPSHOT</code> (covering packages such as <code>lodash</code>,
+        <code>moment</code>, <code>axios</code>, <code>jsonwebtoken</code>, <code>express</code>,
+        <code>request</code>, etc.) using semver range comparisons
+        (<code>SnapshotAdvisorySource</code>).
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="json"
+      ><code class="language-json"><span class="tok-str">&quot;dependencies&quot;</span>: { <span class="tok-str">&quot;lodash&quot;</span>: <span class="tok-str">&quot;4.17.15&quot;</span>, <span class="tok-str">&quot;jsonwebtoken&quot;</span>: <span class="tok-str">&quot;8.5.1&quot;</span> }</code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="json"
+      ><code class="language-json"><span class="tok-str">&quot;dependencies&quot;</span>: { <span class="tok-str">&quot;lodash&quot;</span>: <span class="tok-str">&quot;4.17.21&quot;</span>, <span class="tok-str">&quot;jsonwebtoken&quot;</span>: <span class="tok-str">&quot;9.0.2&quot;</span> }</code></pre>
+      <p>
+        <strong>Known limitations:</strong> Offline snapshot only: newly published CVEs after the
+        snapshot build date are not included unless the snapshot is updated.
+      </p>
+      <h4 id="deps-2-typosquatting-check-popular-affix-typosquattarget">
+        DEPS-2: Typosquatting Check (<code>POPULAR</code>, <code>AFFIX</code>,
+        <code>typosquatTarget</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a11-vulnerable-deps.ts</code>](../packages/analysis/src/detection/detectors/a11-vulnerable-deps.ts#L26-L33)
+        (lines 26–33)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> POPULAR = <span class="tok-kw">new</span> Set(POPULAR_PACKAGES);
+<span class="tok-kw">const</span> AFFIX = /^(node-|js-)|(-js|\.js|-node|js|-npm)$/;
+
+<span class="tok-kw">export</span> <span class="tok-kw">interface</span> DependencyDetectorOptions {
+  sources?: AdvisorySource[];
+}
+
+<span class="tok-kw">function</span> typosquatTarget(</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Compares direct dependency names against
+        <code>POPULAR_PACKAGES</code> (excluding <code>TYPOSQUAT_ALLOWLIST</code>) using edit
+        distance and common prefix/suffix affixes (<code>node-</code>, <code>js-</code>,
+        <code>-js</code>, <code>.js</code>, <code>-node</code>, <code>-npm</code>) to catch
+        malicious look-alike packages (CWE-1357).
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="json"
+      ><code class="language-json"><span class="tok-str">&quot;dependencies&quot;</span>: { <span class="tok-str">&quot;expres&quot;</span>: <span class="tok-str">&quot;^4.18.0&quot;</span> }</code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="json"
+      ><code class="language-json"><span class="tok-str">&quot;dependencies&quot;</span>: { <span class="tok-str">&quot;express&quot;</span>: <span class="tok-str">&quot;^4.18.2&quot;</span> }</code></pre>
+      <p>
+        <strong>Known limitations:</strong> Legitimate niche packages with names 1 character away
+        from a top package can trigger a warning if not in <code>TYPOSQUAT_ALLOWLIST</code>.
+      </p>
+      <h3 id="rule-level-logic">Rule-Level Logic</h3>
+      <ul>
+        <li>
+          Prefers resolved versions from lockfiles (<code>package-lock.json</code>,
+          <code>yarn.lock</code>, <code>pnpm-lock.yaml</code>, etc.) over loose
+          <code>package.json</code> ranges.
+        </li>
+        <li>
+          Uses <code>CWE-1104</code> for <code>kind === &quot;eol&quot;</code>,
+          <code>CWE-1395</code> for CVEs, and <code>CWE-1357</code> for typosquats.
+        </li>
+      </ul>
+      <h3 id="coverage-gaps">Coverage Gaps</h3>
+      <p>
+        Does not query live OSV/NVD APIs at scan time (100% offline), and does not perform
+        reachability analysis to prove a vulnerable dependency function is actually called.
+      </p>
+      <hr />
+      <h2 id="a12-security-misconfig">A12-security-misconfig — Security misconfiguration</h2>
+      <ul>
+        <li><strong>Rule ID:</strong> <code>A12-security-misconfig</code></li>
+        <li><strong>OWASP Category:</strong> <code>undefined</code></li>
+        <li>
+          <strong>CWE:</strong> CWE-16 (Configuration), CWE-209 (Error Message Info Exposure),
+          CWE-693 (Protection Mechanism Failure), CWE-548 (Directory Listing), CWE-912 (Hidden
+          Functionality), CWE-1059 (Insufficient Technical Documentation)
+        </li>
+        <li>
+          <strong>Severity:</strong> <code>high</code> / <code>medium</code> / <code>low</code>
+        </li>
+        <li><strong>Technique Stage:</strong> <code>config</code></li>
+        <li>
+          <strong>Implementation:</strong>
+          <code>packages/analysis/src/detection/detectors/a12-security-misconfig.ts</code>
+        </li>
+      </ul>
+      <h3 id="overview">Overview</h3>
+      <p>
+        Security Misconfiguration covers verbose error/stack-trace leakage (<code>err.stack</code>
+        or <code>errorhandler()</code>), missing <code>helmet()</code> security headers
+        (<code>CSP</code>, <code>HSTS</code>, <code>X-Content-Type-Options</code>), directory
+        listing (<code>serveIndex</code>), deprecated/legacy XML-upload routes (<code
+          >noent: true</code
+        >), and missing <code>/.well-known/security.txt</code>.
+      </p>
+      <h3 id="detection-patterns">Detection Patterns</h3>
+      <h4 id="misc-1-verbose-error-handler-errstack-leakage-errorhandlers-envgate">
+        MISC-1: Verbose Error Handler &amp; <code>err.stack</code> Leakage
+        (<code>errorHandlers</code>, <code>ENV_GATE</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a12-security-misconfig.ts</code>](../packages/analysis/src/detection/detectors/a12-security-misconfig.ts#L157-L160)
+        (lines 157–160)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript">          <span class="tok-kw">const</span> leaksStack = <span class="tok-kw">new</span> RegExp(<span class="tok-str">`\\b${err}\\.stack\\b`</span>).test(args);
+          <span class="tok-kw">const</span> leaksRaw = <span class="tok-kw">new</span> RegExp(<span class="tok-str">`(^|[^.\\w])${err}($|[^.\\w])`</span>).test(args);
+          <span class="tok-kw">if</span> (!leaksStack &amp;&amp; !leaksRaw) <span class="tok-kw">continue</span>;
+          <span class="tok-kw">if</span> (envGated(file, call)) <span class="tok-kw">continue</span>;</code></pre>
+      <p>
+        <strong>Dynamic Pattern Assembly:</strong> Constructs dynamic
+        <code>new RegExp</code> patterns from the error handler’s
+        <code>(err, req, res, next)</code> parameter names (<code>\b${err}\.stack\b</code>,
+        <code>(^|[^.\w])${err}($|[^.\w])</code>, <code>^${res}\b</code>).
+      </p>
+      <p>
+        <strong>Why this pattern is used:</strong> Returning <code>err.stack</code> or the raw
+        <code>err</code> object to HTTP clients leaks internal file paths, library versions, and
+        query structure (CWE-209), unless gated by <code>NODE_ENV</code> (<code>ENV_GATE</code>).
+        Also flags <code>errorhandler()</code> middleware.
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">app.use((err, req, res, next) =&gt; res.status(<span class="tok-num">500</span>).json({ error: err.stack }));</code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">app.use((err, req, res, next) =&gt; {
+  <span class="tok-kw">if</span> (process.env.NODE_ENV !== <span class="tok-str">&quot;production&quot;</span>) <span class="tok-kw">return</span> res.status(<span class="tok-num">500</span>).json({ error: err.stack });
+  res.status(<span class="tok-num">500</span>).json({ error: <span class="tok-str">&quot;Internal server error&quot;</span> });
+});</code></pre>
+      <p>
+        <strong>Known limitations:</strong> Environment checks performed inside a separate helper
+        function outside the error handler are not seen by <code>envGated()</code>.
+      </p>
+      <h4
+        id="misc-2-missing-helmet-security-headers-content-security-policy-hsts-x-content-type-options"
+      >
+        MISC-2: Missing <code>helmet()</code> &amp; Security Headers
+        (<code>Content-Security-Policy</code>, <code>HSTS</code>,
+        <code>X-Content-Type-Options</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a12-security-misconfig.ts</code>](../packages/analysis/src/detection/detectors/a12-security-misconfig.ts#L192-L218)
+        (lines 192–218)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript">        <span class="tok-com">// ---- 2. Headers: collect evidence ----</span>
+        <span class="tok-kw">if</span> (name === <span class="tok-str">&#39;express&#39;</span> || (matchesName(name, <span class="tok-str">&#39;*.create&#39;</span>) &amp;&amp; /NestFactory/.test(name)))
+          appCreations.push({ file, node: call });
+        <span class="tok-kw">if</span> (name === <span class="tok-str">&#39;helmet&#39;</span>) helmetFull = <span class="tok-kw">true</span>;
+        <span class="tok-kw">if</span> (/^helmet\.(contentSecurityPolicy|csp)$/.test(name)) headerHints.csp = <span class="tok-kw">true</span>;
+        <span class="tok-kw">if</span> (name === <span class="tok-str">&#39;helmet.hsts&#39;</span>) headerHints.hsts = <span class="tok-kw">true</span>;
+        <span class="tok-kw">if</span> (name === <span class="tok-str">&#39;helmet.noSniff&#39;</span>) headerHints.nosniff = <span class="tok-kw">true</span>;
+        <span class="tok-com">// ---- 3. Directory listing ----</span>
+        <span class="tok-kw">if</span> (
+          name === <span class="tok-str">&#39;serveIndex&#39;</span> ||
+          matchesName(name, <span class="tok-str">&#39;*.serveIndex&#39;</span>) ||
+          name === <span class="tok-str">&#39;express.directory&#39;</span>
+        ) {
+          push(
+            file,
+            call,
+            <span class="tok-str">&#39;listing&#39;</span>,
+            <span class="tok-str">&#39;medium&#39;</span>,
+            <span class="tok-num">0</span>.<span class="tok-num">9</span>,
+            <span class="tok-str">`directory listing enabled via ${shorten(textOf(file, call), 60)}`</span>,
+            <span class="tok-str">&#39;CWE-548&#39;</span>,
+          );
+        }
+      }
+      <span class="tok-kw">if</span> (/Content-Security-Policy/i.test(text)) headerHints.csp = <span class="tok-kw">true</span>;
+      <span class="tok-kw">if</span> (/Strict-Transport-Security/i.test(text)) headerHints.hsts = <span class="tok-kw">true</span>;
+      <span class="tok-kw">if</span> (/X-Content-Type-Options/i.test(text)) headerHints.nosniff = <span class="tok-kw">true</span>;</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Checks Express/NestJS apps for
+        <code>helmet()</code> or explicit <code>Content-Security-Policy</code>,
+        <code>Strict-Transport-Security</code>, and <code>X-Content-Type-Options</code> headers
+        (CWE-693).
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">const</span> app = express();
+app.get(<span class="tok-str">&quot;/api/health&quot;</span>, ok); <span class="tok-com">// no helmet() or security headers</span></code></pre>
+      <p><strong>Not flagged (safe) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript"><span class="tok-kw">const</span> app = express();
+app.use(helmet());</code></pre>
+      <p>
+        <strong>Known limitations:</strong> If security headers are added by Nginx/Cloudflare in
+        front of Node, the backend app alone will still show missing <code>helmet()</code>.
+      </p>
+      <h4 id="misc-3-directory-listing-serveindex-expressdirectory">
+        MISC-3: Directory Listing (<code>serveIndex</code>, <code>express.directory</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a12-security-misconfig.ts</code>](../packages/analysis/src/detection/detectors/a12-security-misconfig.ts#L199-L212)
+        (lines 199–212)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript">        <span class="tok-com">// ---- 3. Directory listing ----</span>
+        <span class="tok-kw">if</span> (
+          name === <span class="tok-str">&#39;serveIndex&#39;</span> ||
+          matchesName(name, <span class="tok-str">&#39;*.serveIndex&#39;</span>) ||
+          name === <span class="tok-str">&#39;express.directory&#39;</span>
+        ) {
+          push(
+            file,
+            call,
+            <span class="tok-str">&#39;listing&#39;</span>,
+            <span class="tok-str">&#39;medium&#39;</span>,
+            <span class="tok-num">0</span>.<span class="tok-num">9</span>,
+            <span class="tok-str">`directory listing enabled via ${shorten(textOf(file, call), 60)}`</span>,
+            <span class="tok-str">&#39;CWE-548&#39;</span>,</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Flags <code>serveIndex(...)</code> and
+        <code>express.directory(...)</code> calls that expose browsable directory listings to
+        visitors (CWE-548).
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">app.use(<span class="tok-str">&quot;/uploads&quot;</span>, serveIndex(<span class="tok-str">&quot;public/uploads&quot;</span>));</code></pre>
+      <p><strong>Known limitations:</strong> JS/TS AST only.</p>
+      <h4 id="misc-4-deprecated-routes-legacy-xmlxxe-uploads-securitytxt-deprecatedtext-xmlparsing">
+        MISC-4: Deprecated Routes, Legacy XML/XXE Uploads &amp;
+        <code>security.txt</code> (<code>DEPRECATED_TEXT</code>, <code>XML_PARSING</code>)
+      </h4>
+      <p>
+        <strong>Source:</strong>
+        [<code>packages/analysis/src/detection/detectors/a12-security-misconfig.ts</code>](../packages/analysis/src/detection/detectors/a12-security-misconfig.ts#L30-L32)
+        (lines 30–32)
+      </p>
+      <pre
+        class="code-block"
+        data-lang="typescript"
+      ><code class="language-typescript"><span class="tok-kw">const</span> DEPRECATED_TEXT =
+  /deprecat|legacy|obsolete|no longer (used|supported)|to be removed|removed <span class="tok-kw">from</span>|do not use/i;
+<span class="tok-kw">const</span> XML_PARSING = /parseXml|parseXmlString|xml2js|libxmljs|DOMParser|fast-xml-parser|XMLParser/;</code></pre>
+      <p>
+        <strong>Why this pattern is used:</strong> Flags routes marked
+        <code>@deprecated</code>/<code>legacy</code>/<code>old</code> that remain mounted (CWE-912),
+        <code>/upload</code> routes parsing XML (especially with <code>noent: true</code> XXE risk),
+        and Express/Nest servers missing <code>/.well-known/security.txt</code> (CWE-1059).
+      </p>
+      <p><strong>Detected (vulnerable) example:</strong></p>
+      <pre
+        class="code-block"
+        data-lang="javascript"
+      ><code class="language-javascript">app.post(<span class="tok-str">&quot;/api/legacy/upload&quot;</span>, (req, res) =&gt; libxmljs.parseXml(req.body, { noent: <span class="tok-kw">true</span> }));</code></pre>
+      <p>
+        <strong>Known limitations:</strong> Routes with <code>security.txt</code> served by an
+        external CDN/proxy still trigger the low-severity hygiene reminder.
+      </p>
+      <h3 id="rule-level-logic">Rule-Level Logic</h3>
+      <ul>
+        <li>
+          Uses Babel AST + <code>getRouteTable(ctx)</code> + <code>ctx.allFiles</code> across JS/TS
+          web applications.
+        </li>
+      </ul>
+      <h3 id="coverage-gaps">Coverage Gaps</h3>
+      <p>
+        Cannot inspect cloud console IAM policies, live TLS certificates, or reverse-proxy headers.
+      </p>
+      <hr />
+      <h2 id="end-to-end">How Detection Works End to End</h2>
+      <ol>
+        <li>
+          **File Discovery &amp; Project Profiling (<code>ProfilerService</code>)** — Walks the
+          extracted project directory while skipping <code>18</code> ignored directories (e.g.
+          <code>node_modules</code>, <code>.git</code>, <code>dist</code>, <code>vendor</code>,
+          <code>__pycache__</code>) and <code>47</code> binary extensions, detects languages
+          (<code>javascript</code>, <code>typescript</code>, <code>python</code>, <code>php</code>,
+          <code>java</code>, <code>ruby</code>, <code>go</code>, <code>csharp</code>, etc.),
+          identifies manifests/lockfiles, and tags sensitive paths (<code>env</code>,
+          <code>key-material</code>, <code>static-served</code>, <code>dockerfile</code>,
+          <code>compose</code>, <code>terraform</code>).
+        </li>
+        <li>
+          **Parsing &amp; AST Tagging (<code>BabelJsTsAdapter</code> + <code>tagFile</code>)** —
+          JS/JSX/TS/TSX files are parsed with <code>@babel/parser</code> (<code
+            >errorRecovery: true</code
+          >) into a normalized AST (<code>AstNode</code>) using an explicit iterative stack.
+          <code>tagFile()</code> annotates nodes with <code>source:http-input</code>,
+          <code>source:client-url</code>, <code>source:user-profile</code>,
+          <code>sink:dom-html</code>, <code>sink:code-exec</code>, and
+          <code>sink:command-exec</code>.
+        </li>
+        <li>
+          **Rule Execution (<code>DetectionEngine</code>)** — Runs enabled detectors in fixed stage
+          order (<code>pattern</code> → <code>ast</code> → <code>dataflow</code> →
+          <code>dependency</code> → <code>config</code>) inside a <code>DetectionContext</code> that
+          caps file reads (<code>5 MB</code>) and resolves project-relative snippets safely.
+        </li>
+        <li>
+          **Finding Normalization &amp; Deduplication (<code>dedupeFindings</code>)** — Applies a
+          2-pass deduplication pipeline: Pass 1 merges findings with the same
+          <code>(ruleId, filePath, lineStart)</code> and Pass 2 merges adjacent/overlapping findings
+          of the same CWE/category on the same file, combining confidence via noisy-OR (<code
+            >1 - Π(1 - c_i)</code
+          >).
+        </li>
+        <li>
+          **UI Explanation Enrichment (<code>RemediationService</code>) &amp; Informational Notes**
+          — Each finding is enriched deterministically with a <code>templateId</code>,
+          <code>why</code>, <code>impact</code>, numbered <code>steps</code>,
+          <code>secureExample</code> (contextualized to the finding’s own AST code where possible,
+          or optionally drafted by the configured LLM provider when enabled), and OWASP references.
+          Additionally, <code>3</code> <code>INFORMATIONAL_NOTES</code> entries capture
+          non-vulnerability codebase observations, and <code>8</code> offline
+          <code>ADVISORY_SNAPSHOT</code> entries (including CVEs and EOL packages) power dependency
+          checks.
+        </li>
+      </ol>
+      <h2 id="glossary">Glossary of Regex and AST Terms</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Term</th>
+              <th>Plain-English Meaning</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>AST (Abstract Syntax Tree)</strong></td>
+              <td>
+                A tree representation of source code structure (functions, calls, assignments,
+                literals) produced by <code>@babel/parser</code>. Unlike regex, AST matching ignores
+                comments and whitespace and understands nesting.
+              </td>
+            </tr>
+            <tr>
+              <td>**Taint Analysis (<code>traceTaint</code>)**</td>
+              <td>
+                Tracking whether data from an untrusted <strong>source</strong> (like
+                <code>req.query.id</code>) flows through variables or string concatenations into a
+                dangerous <strong>sink</strong> (like <code>db.query(...)</code>) without passing
+                through a <strong>sanitizer</strong>.
+              </td>
+            </tr>
+            <tr>
+              <td><strong>Source vs. Sink vs. Sanitizer</strong></td>
+              <td>
+                A <strong>source</strong> is where attacker-controlled input enters
+                (<code>req.body</code>, <code>location.search</code>); a <strong>sink</strong> is a
+                sensitive API (<code>db.query</code>, <code>innerHTML</code>, <code>eval</code>); a
+                <strong>sanitizer</strong> makes the data safe (<code>parseInt</code>,
+                <code>DOMPurify.sanitize</code>, <code>sqlstring.escape</code>).
+              </td>
+            </tr>
+            <tr>
+              <td><strong>Intra-procedural vs. Inter-procedural</strong></td>
+              <td>
+                Intra-procedural analysis traces data within a single function body.
+                Inter-procedural analysis follows values across calls into other functions or files.
+              </td>
+            </tr>
+            <tr>
+              <td>**Regex Anchor (<code>^</code>, <code>$</code>, <code>\b</code>)**</td>
+              <td>
+                <code>^</code> matches the start of a string/line, <code>$</code> matches the end,
+                and <code>\b</code> matches a word boundary (preventing <code>md5</code> from
+                matching <code>amd50</code>).
+              </td>
+            </tr>
+            <tr>
+              <td>**Non-Capturing Group <code>(?:...)</code>**</td>
+              <td>Groups alternatives like `(?:req</td>
+              <td>request)` for matching without allocating a capture group.</td>
+            </tr>
+            <tr>
+              <td>**Lookahead <code>(?=...)</code> / Negative Lookahead <code>(?!...)</code>**</td>
+              <td>Checks what follows the current position without consuming characters.</td>
+            </tr>
+            <tr>
+              <td>**Character Class <code>[...]</code> &amp; Negated <code>[^...]</code>**</td>
+              <td>
+                Matches any one character inside the brackets (or any character *not* in them when
+                prefixed with <code>^</code>, e.g. <code>[^;\n]*</code> matches until
+                <code>;</code> or newline).
+              </td>
+            </tr>
+            <tr>
+              <td><strong>Shannon Entropy</strong></td>
+              <td>
+                A measure of character unpredictability (bits per character). Random API keys have
+                higher entropy (~4.0+ bits/char) than English words (~2.5 bits/char).
+              </td>
+            </tr>
+            <tr>
+              <td><strong>Noisy-OR Confidence Combination</strong></td>
+              <td>
+                Formula <code>1 - Π(1 - c_i)</code> used during deduplication so multiple
+                independent signals pointing to the same bug raise overall confidence toward 1.0
+                without exceeding it.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </body>
+</html>

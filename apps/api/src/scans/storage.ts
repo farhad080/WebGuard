@@ -204,4 +204,11 @@ export const storageKeys = {
   scanRoot: (scanId: string) => `scans/${scanId}`,
   rawZip: (scanId: string) => `scans/${scanId}/raw.zip`,
   extracted: (scanId: string) => `scans/${scanId}/extracted`,
+  /** Auto-Fix job storage keys (raw upload deleted after job; fixed.zip expires by TTL). */
+  autoFixRoot: (jobId: string) => `autofix/${jobId}`,
+  autoFixRawZip: (jobId: string) => `autofix/${jobId}/raw.zip`,
+  autoFixFixedZip: (jobId: string) => `autofix/${jobId}/fixed.zip`,
+  /** Per-finding Fix backups (byte-for-byte original files for Undo). */
+  findingFixBackupRoot: (scanId: string, sessionId: string) =>
+    `scans/${scanId}/fix-backups/${sessionId}`,
 };

@@ -348,6 +348,7 @@ describe('processScan detection (detect → de-dup → persist → summary)', ()
           templateId: 'example-todo-comment',
           generatedBy: 'template',
         }),
+        status: 'open',
         createdAt: expect.any(String),
       },
     ]);

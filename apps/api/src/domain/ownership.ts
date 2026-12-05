@@ -1,4 +1,4 @@
-import type { Project, Scan } from '@prisma/client';
+import type { AutoFixJob, Project, Scan } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../db.js';
 
@@ -18,4 +18,9 @@ export function findOwnedProject(userId: string, projectId: string): Promise<Pro
 /** Scans are owned through their project. */
 export function findOwnedScan(userId: string, scanId: string): Promise<Scan | null> {
   return prisma.scan.findFirst({ where: { id: scanId, project: { userId } } });
+}
+
+/** Auto-Fix jobs are strictly scoped to the user who uploaded the archive. */
+export function findOwnedAutoFixJob(userId: string, jobId: string): Promise<AutoFixJob | null> {
+  return prisma.autoFixJob.findFirst({ where: { id: jobId, userId } });
 }

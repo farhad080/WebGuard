@@ -1,11 +1,14 @@
 import type {
   Artifact as ArtifactRow,
+  AutoFixJob as AutoFixJobRow,
   Finding as FindingRow,
   Project as ProjectRow,
   Scan as ScanRow,
 } from '@prisma/client';
 import type {
   Artifact,
+  AutoFixJob,
+  AutoFixSummary,
   Finding,
   OwaspCategory,
   Project,
@@ -57,6 +60,7 @@ export function toFinding(row: FindingRow): Finding {
     evidence: row.evidence,
     cwe: row.cwe,
     remediation: (row.remediationJson as Remediation | null) ?? null,
+    status: row.status,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -67,6 +71,29 @@ export function toArtifact(row: ArtifactRow): Artifact {
     scanId: row.scanId,
     kind: row.kind,
     storageKey: row.storageKey,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+export function toAutoFixJob(row: AutoFixJobRow, now = new Date()): AutoFixJob {
+  const notExpired = !row.expiresAt || row.expiresAt.getTime() > now.getTime();
+  const hasFinishedArchive = row.status === 'completed' || row.status === 'llm_unavailable';
+  return {
+    id: row.id,
+    userId: row.userId,
+    projectId: row.projectId,
+    originalFilename: row.originalFilename,
+    status: row.status,
+    progressFixed: row.progressFixed,
+    progressTotal: row.progressTotal,
+    currentFile: row.currentFile,
+    summary: (row.summaryJson as AutoFixSummary | null) ?? null,
+    reportMarkdown: row.reportMarkdown,
+    downloadAvailable: Boolean(hasFinishedArchive && row.fixedZipKey && notExpired),
+    expiresAt: row.expiresAt?.toISOString() ?? null,
+    error: row.error,
+    startedAt: row.startedAt?.toISOString() ?? null,
+    finishedAt: row.finishedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
   };
 }

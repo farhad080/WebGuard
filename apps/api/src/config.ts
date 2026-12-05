@@ -1,5 +1,55 @@
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { DEFAULT_IGNORED_DIRS } from '@webguard/analysis';
+
+export interface AutoFixFileConfig {
+  llm?: {
+    enabled?: boolean;
+    model?: string;
+    endpointUrl?: string;
+    apiKey?: string;
+    temperature?: number;
+    timeoutMs?: number;
+    maxRetries?: number;
+    contextLines?: number;
+  };
+  limits?: {
+    maxUploadMb?: number;
+    maxExtractedMb?: number;
+    maxExtractedFiles?: number;
+    maxDirectoryDepth?: number;
+    maxCompressionRatio?: number;
+    downloadTtlMs?: number;
+  };
+}
+
+const DEFAULT_AUTOFIX_CONFIG_PATH = fileURLToPath(
+  new URL('../../../config/autofix.json', import.meta.url),
+);
+
+function loadAutoFixFileConfig(): AutoFixFileConfig {
+  const custom = process.env.AUTOFIX_CONFIG_PATH?.trim();
+  const filePath = custom ? path.resolve(custom) : DEFAULT_AUTOFIX_CONFIG_PATH;
+  if (!existsSync(filePath)) return {};
+  try {
+    return JSON.parse(readFileSync(filePath, 'utf8')) as AutoFixFileConfig;
+  } catch (err) {
+    throw new Error(
+      `Failed to parse Auto-Fix config at ${filePath}: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+}
+
+function nonNegativeNumber(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (raw === undefined || raw === '') return fallback;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < 0) {
+    throw new Error(`Environment variable ${name} must be a non-negative number`);
+  }
+  return value;
+}
 
 function required(name: string): string {
   const value = process.env[name];
@@ -199,8 +249,62 @@ export const config = {
         'EXTRACT_MAX_COMPRESSION_RATIO',
         200,
       ),
+      maxDirectoryDepth: Math.floor(positiveNumber('MAX_DIR_DEPTH', 64)),
       ratioCheckMinBytes: positiveNumber('EXTRACT_RATIO_CHECK_MIN_BYTES', 1 * MiB),
       ignoredDirs: this.ignoredDirs,
+    };
+  },
+
+  /**
+   * Auto-Fix configuration: defaults from `config/autofix.json`, overridden by `AUTOFIX_*`
+   * environment variables so swapping Qwen2.5-Coder sizes (3B / 7B / 14B / 32B) or endpoints
+   * (Ollama vs vLLM) needs no code changes.
+   */
+  get autoFix() {
+    const file = loadAutoFixFileConfig();
+    const llm = file.llm ?? {};
+    const limits = file.limits ?? {};
+    const maxUploadMb = positiveNumber('AUTOFIX_MAX_UPLOAD_MB', limits.maxUploadMb ?? 512);
+    const maxExtractedMb = positiveNumber(
+      'AUTOFIX_MAX_EXTRACTED_MB',
+      limits.maxExtractedMb ?? 2048,
+    );
+    const enabledEnv = process.env.AUTOFIX_LLM_ENABLED?.trim().toLowerCase();
+    const enabled =
+      enabledEnv === 'true' ? true : enabledEnv === 'false' ? false : (llm.enabled ?? true);
+
+    return {
+      llm: {
+        enabled,
+        model: process.env.AUTOFIX_LLM_MODEL?.trim() || llm.model || 'qwen2.5-coder:7b',
+        endpointUrl:
+          process.env.AUTOFIX_LLM_ENDPOINT?.trim() ||
+          llm.endpointUrl ||
+          'http://localhost:11434/v1/chat/completions',
+        apiKey: process.env.AUTOFIX_LLM_API_KEY?.trim() || llm.apiKey || undefined,
+        temperature: nonNegativeNumber('AUTOFIX_LLM_TEMPERATURE', llm.temperature ?? 0.2),
+        timeoutMs: positiveNumber('AUTOFIX_LLM_TIMEOUT_MS', llm.timeoutMs ?? 60_000),
+        maxRetries: Math.floor(nonNegativeNumber('AUTOFIX_MAX_RETRIES', llm.maxRetries ?? 2)),
+        contextLines: Math.floor(positiveNumber('AUTOFIX_CONTEXT_LINES', llm.contextLines ?? 10)),
+      },
+      maxUploadMb,
+      maxUploadBytes: Math.floor(maxUploadMb * MiB),
+      downloadTtlMs: positiveNumber('AUTOFIX_DOWNLOAD_TTL_MS', limits.downloadTtlMs ?? 21_600_000),
+      extraction: {
+        maxTotalBytes: Math.floor(maxExtractedMb * MiB),
+        maxFiles: Math.floor(
+          positiveNumber('AUTOFIX_MAX_EXTRACTED_FILES', limits.maxExtractedFiles ?? 100_000),
+        ),
+        maxDirectoryDepth: Math.floor(
+          positiveNumber('AUTOFIX_MAX_DIR_DEPTH', limits.maxDirectoryDepth ?? 64),
+        ),
+        maxCompressionRatio: positiveNumber(
+          'AUTOFIX_MAX_COMPRESSION_RATIO',
+          limits.maxCompressionRatio ?? 200,
+        ),
+        ratioCheckMinBytes: positiveNumber('EXTRACT_RATIO_CHECK_MIN_BYTES', 1 * MiB),
+        ignoredDirs: this.ignoredDirs,
+      },
     };
   },
 };

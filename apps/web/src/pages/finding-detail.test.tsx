@@ -1,21 +1,32 @@
+import type { Finding, FindingFixStatusResponse } from '@webguard/core';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { finding, mockApi, renderApp, user } from '../test/utils';
+import { findingFixPolling } from './FindingPage';
 
-// Monaco needs a real browser; the code view is covered by the e2e smoke instead.
-vi.mock('../components/code/CodeView', () => ({
-  CodeView: (p: { path: string; lineStart: number; lineEnd: number }) => (
-    <div data-testid="code-view">
-      {p.path}:{p.lineStart}-{p.lineEnd}
-    </div>
-  ),
-}));
+const sampleFileLines = [
+  "const express = require('express');",
+  'const app = express();',
+  '',
+  'function getUser(req, res, db) {',
+  '  const id = req.params.id;',
+  '  // query user',
+  '  // line 7',
+  '  // line 8',
+  '  // line 9',
+  '  db.query("SELECT * FROM users WHERE id = " + id);',
+  '}',
+  'module.exports = getUser;',
+];
 
 const withRemediation = finding({
   id: 'f-sqli',
   severity: 'critical',
   confidence: 0.92,
+  filePath: 'src/db.js',
+  lineStart: 10,
+  lineEnd: 10,
   remediation: {
     templateId: 'A1-sql-injection',
     title: 'SQL injection in db.query',
@@ -37,10 +48,29 @@ const withRemediation = finding({
 });
 
 describe('finding detail', () => {
+  beforeEach(() => {
+    findingFixPolling.intervalMs = 20;
+  });
+  afterEach(() => {
+    findingFixPolling.intervalMs = 1200;
+  });
+
   it('shows badges, the code view, and Explanation / Exploit / Fix tabs', async () => {
     mockApi({
       'GET /api/auth/me': () => ({ body: user }),
       'GET /api/findings/:id': () => ({ body: withRemediation }),
+      'GET /api/scans/:id/file': () => ({
+        body: {
+          path: 'src/db.js',
+          language: 'javascript',
+          size: sampleFileLines.join('\n').length,
+          lineCount: sampleFileLines.length,
+          content: sampleFileLines.join('\n') + '\n',
+          truncated: false,
+          binary: false,
+          maxBytes: 2048 * 1024,
+        },
+      }),
     });
     renderApp('/findings/f-sqli');
     expect(
@@ -55,7 +85,8 @@ describe('finding detail', () => {
       'href',
       'https://cwe.mitre.org/data/definitions/89.html',
     );
-    expect(screen.getByTestId('code-view')).toHaveTextContent('src/db.js:10-10');
+    expect(await screen.findByTestId('code-view')).toHaveTextContent('src/db.js');
+    expect(screen.getByTestId('code-view')).toHaveTextContent('lines 10–10');
 
     const ue = userEvent.setup();
     const tabs = screen.getByRole('tablist', { name: 'Finding details' });
@@ -90,7 +121,6 @@ describe('finding detail', () => {
     expect(within(panel).getByText('rewritten from your code')).toBeInTheDocument();
 
     await ue.click(within(panel).getByRole('button', { name: /Copy secure code/ }));
-    // user-event installs its own clipboard stub; read back what was written.
     expect(await navigator.clipboard.readText()).toBe(
       withRemediation.remediation!.secureExample.after,
     );
@@ -114,7 +144,6 @@ describe('finding detail', () => {
     renderApp('/findings/f-ac');
     expect(await screen.findByText('Candidate')).toBeInTheDocument();
     expect(screen.getByRole('note')).toHaveTextContent(/Confirm it manually/);
-    // Without a stored remediation, the Fix tab falls back to the fix suggestion.
     await userEvent.click(screen.getByRole('tab', { name: 'Fix' }));
     expect(screen.getByRole('tabpanel')).toHaveTextContent('Use parameterized queries.');
   });
@@ -126,5 +155,172 @@ describe('finding detail', () => {
     });
     renderApp('/findings/nope');
     expect(await screen.findByRole('alert')).toHaveTextContent('Finding unavailable');
+  });
+
+  it('runs per-finding Fix inside the left code panel: idle → Fixing… → Diff preview → Apply fix → Fixed + Undo → Original', async () => {
+    let currentFinding: Finding = { ...withRemediation, status: 'open' };
+    const fixedLines = [
+      ...sampleFileLines.slice(0, 9),
+      '  db.query("SELECT * FROM users WHERE id = ?", [id]);',
+      ...sampleFileLines.slice(10),
+    ];
+    const hunks = [
+      {
+        oldStart: 7,
+        oldCount: 6,
+        newStart: 7,
+        newCount: 6,
+        lines: [
+          { type: 'context' as const, text: '  // line 7', oldLine: 7, newLine: 7 },
+          { type: 'context' as const, text: '  // line 8', oldLine: 8, newLine: 8 },
+          { type: 'context' as const, text: '  // line 9', oldLine: 9, newLine: 9 },
+          {
+            type: 'del' as const,
+            text: '  db.query("SELECT * FROM users WHERE id = " + id);',
+            oldLine: 10,
+          },
+          {
+            type: 'add' as const,
+            text: '  db.query("SELECT * FROM users WHERE id = ?", [id]);',
+            newLine: 10,
+          },
+          { type: 'context' as const, text: '}', oldLine: 11, newLine: 11 },
+          { type: 'context' as const, text: 'module.exports = getUser;', oldLine: 12, newLine: 12 },
+        ],
+      },
+    ];
+
+    const idleState: FindingFixStatusResponse = {
+      status: 'idle',
+      file: 'src/db.js',
+      originalLines: sampleFileLines,
+      fixedLines: [],
+      hunks: [],
+      sideEffects: [],
+      verification: { syntaxOk: false, targetFindingGone: false, newFindings: 0 },
+      findingId: 'f-sqli',
+      findingStatus: 'open',
+      state: 'idle',
+      sourceAvailable: true,
+      canUndo: false,
+    };
+
+    const previewState: FindingFixStatusResponse = {
+      status: 'preview',
+      file: 'src/db.js',
+      originalLines: sampleFileLines,
+      fixedLines,
+      hunks,
+      sideEffects: [],
+      verification: { syntaxOk: true, targetFindingGone: true, newFindings: 0 },
+      findingId: 'f-sqli',
+      findingStatus: 'open',
+      state: 'preview',
+      sourceAvailable: true,
+      sessionId: 'sess-1',
+      method: 'llm',
+      canUndo: false,
+    };
+
+    let fixState: FindingFixStatusResponse = idleState;
+
+    mockApi({
+      'GET /api/auth/me': () => ({ body: user }),
+      'GET /api/findings/:id': () => ({ body: currentFinding }),
+      'GET /api/findings/:id/fix': () => ({ body: fixState }),
+      'POST /api/findings/:id/fix': () => {
+        fixState = previewState;
+        return { status: 200, body: fixState };
+      },
+      'POST /api/findings/:id/fix/apply': () => {
+        currentFinding = { ...currentFinding, status: 'fixed' };
+        fixState = {
+          ...previewState,
+          status: 'applied',
+          state: 'applied',
+          findingStatus: 'fixed',
+          canUndo: true,
+        };
+        return { body: fixState };
+      },
+      'POST /api/findings/:id/fix/undo': () => {
+        currentFinding = { ...currentFinding, status: 'open' };
+        fixState = idleState;
+        return { body: fixState };
+      },
+    });
+
+    const ue = userEvent.setup();
+    renderApp('/findings/f-sqli');
+    await screen.findByRole('heading', { name: 'SQL injection in db.query' });
+
+    const codePanel = screen.getByTestId('code-view');
+    expect(within(codePanel).queryByTestId('code-mode-toggle')).not.toBeInTheDocument();
+
+    await ue.click(screen.getByRole('tab', { name: 'Fix' }));
+    await ue.click(await screen.findByRole('button', { name: 'Fix this issue' }));
+
+    // Preview arrives in the left code panel, defaulting to Diff mode with sticky Apply fix / Cancel bar
+    const modeToggle = await within(codePanel).findByTestId('code-mode-toggle');
+    expect(within(modeToggle).getByRole('button', { name: 'Diff' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const stickyBar = within(codePanel).getByTestId('code-fix-sticky-bar');
+    expect(within(stickyBar).getByRole('button', { name: 'Apply fix' })).toBeInTheDocument();
+    expect(within(stickyBar).getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+
+    // Apply switches the code panel to Fixed mode, shows Fixed and verified + Undo
+    await ue.click(within(stickyBar).getByRole('button', { name: 'Apply fix' }));
+    expect(await within(codePanel).findByTestId('fixed-verified-chip')).toHaveTextContent(
+      /Fixed and verified/,
+    );
+    expect(within(modeToggle).getByRole('button', { name: 'Fixed' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(within(codePanel).getByTestId('code-fixed-badge')).toHaveTextContent('Fixed');
+
+    // Undo restores the backup and returns to Original view
+    await ue.click(within(codePanel).getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByRole('button', { name: 'Fix this issue' })).toBeEnabled();
+    expect(within(codePanel).queryByTestId('code-mode-toggle')).not.toBeInTheDocument();
+  });
+
+  it('shows unavailable explanation instead of "Fix this issue" when scan source is not stored', async () => {
+    mockApi({
+      'GET /api/auth/me': () => ({ body: user }),
+      'GET /api/findings/:id': () => ({ body: withRemediation }),
+      'GET /api/findings/:id/fix': () => ({
+        body: {
+          status: 'unavailable',
+          reason:
+            'Source files are not stored for this scan, so automatic patching is unavailable.',
+          file: 'src/db.js',
+          originalLines: [],
+          fixedLines: [],
+          hunks: [],
+          sideEffects: [],
+          verification: { syntaxOk: false, targetFindingGone: false, newFindings: 0 },
+          findingId: 'f-sqli',
+          findingStatus: 'open',
+          state: 'unavailable',
+          sourceAvailable: false,
+          unavailableReason:
+            'Source files are not stored for this scan, so automatic patching is unavailable.',
+          canUndo: false,
+        } satisfies FindingFixStatusResponse,
+      }),
+    });
+
+    const ue = userEvent.setup();
+    renderApp('/findings/f-sqli');
+    await screen.findByRole('heading', { name: 'SQL injection in db.query' });
+    await ue.click(screen.getByRole('tab', { name: 'Fix' }));
+
+    expect(await screen.findByTestId('finding-fix-unavailable')).toHaveTextContent(
+      /Source files are not stored for this scan/i,
+    );
+    expect(screen.queryByRole('button', { name: 'Fix this issue' })).not.toBeInTheDocument();
   });
 });

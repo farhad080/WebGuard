@@ -17,6 +17,7 @@ export function AppLayout() {
         </Link>
         <nav aria-label="Main">
           <NavLink to="/projects">Projects</NavLink>
+          <NavLink to="/autofix">Auto-Fix</NavLink>
           <NavLink to="/account" title={user?.email}>
             Account
           </NavLink>

@@ -28,6 +28,8 @@ export interface ExtractionLimits {
   maxCompressionRatio: number;
   /** Only entries at least this large are subject to the ratio check (small text compresses well). */
   ratioCheckMinBytes: number;
+  /** Max nested directory depth allowed inside the archive (zip-bomb / path-depth guard). */
+  maxDirectoryDepth?: number;
   /** Directory names (any path segment) whose contents are not extracted. Default: none. */
   ignoredDirs?: readonly string[];
 }
@@ -165,7 +167,8 @@ export class ExtractorService {
 
   /** Extracts `zipPath` into `destDir` (created if missing). Throws ExtractionError on unsafe input. */
   async extract(zipPath: string, destDir: string): Promise<ExtractionResult> {
-    const { maxTotalBytes, maxFiles, maxCompressionRatio, ratioCheckMinBytes } = this.limits;
+    const { maxTotalBytes, maxFiles, maxCompressionRatio, ratioCheckMinBytes, maxDirectoryDepth } =
+      this.limits;
     const ignored = new Set(this.limits.ignoredDirs ?? []);
     await mkdir(destDir, { recursive: true });
 
@@ -215,6 +218,15 @@ export class ExtractorService {
           throw new ExtractionError(
             `Archive has too many entries (more than ${maxFiles} outside ignored directories; limit ${maxFiles}, MAX_EXTRACTED_FILES)`,
           );
+        }
+        if (maxDirectoryDepth !== undefined) {
+          const segments = entry.fileName.split('/').filter((s) => s !== '' && s !== '.');
+          const depth = isDirectory ? segments.length : Math.max(0, segments.length - 1);
+          if (depth > maxDirectoryDepth) {
+            throw new ExtractionError(
+              `Archive exceeds the maximum directory depth (${maxDirectoryDepth} levels)`,
+            );
+          }
         }
         if (isDirectory) continue;
         if (mode !== 0 && mode !== S_IFREG) {

@@ -9,7 +9,7 @@ import { computeRollup } from './rollup.js';
 export async function buildScanReport(scan: Scan, project: Project): Promise<ScanReport> {
   // `severity` is a Postgres enum declared critical → info, so ascending = most severe first.
   const rows = await prisma.finding.findMany({
-    where: { scanId: scan.id },
+    where: { scanId: scan.id, status: 'open' },
     orderBy: [{ severity: 'asc' }, { filePath: 'asc' }, { lineStart: 'asc' }, { id: 'asc' }],
   });
   const summary = (scan.summaryJson ?? {}) as ScanSummary;

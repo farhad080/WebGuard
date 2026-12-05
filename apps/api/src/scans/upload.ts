@@ -30,12 +30,17 @@ async function hasZipSignature(filePath: string): Promise<boolean> {
   }
 }
 
+export interface ZipUploadOptions {
+  /** Override max upload size in MB (defaults to MAX_UPLOAD_MB). */
+  maxUploadMb?: number;
+}
+
 /**
  * Accepts exactly one `.zip` file in the multipart field `file`, streamed to a temp file.
  * Checks the extension, MIME type, size limit, and ZIP magic bytes. On success `req.file`
  * is set; the route must delete `req.file.path` when done.
  */
-export function zipUpload(): RequestHandler {
+export function zipUpload(options: ZipUploadOptions = {}): RequestHandler {
   return (req, res, next) => {
     // A large upload on a slow link legitimately takes minutes. The server-wide
     // requestTimeout is raised to UPLOAD_TIMEOUT_MS (see configureServerTimeouts); this also
@@ -56,11 +61,15 @@ export function zipUpload(): RequestHandler {
       req.socket?.setTimeout(0);
     });
 
-    const limitMb = config.maxUploadMb;
+    const limitMb = options.maxUploadMb ?? config.maxUploadMb;
+    const limitBytes =
+      options.maxUploadMb !== undefined
+        ? Math.floor(options.maxUploadMb * 1024 * 1024)
+        : config.maxUploadBytes;
     const upload = multer({
       dest: UPLOAD_TMP_DIR,
       // Multipart is streamed to disk by multer, never buffered by a body parser.
-      limits: { fileSize: config.maxUploadBytes, files: 1, fields: 5, parts: 6 },
+      limits: { fileSize: limitBytes, files: 1, fields: 5, parts: 6 },
       fileFilter: (_req, file, cb) => {
         const isZipName = path.extname(file.originalname).toLowerCase() === '.zip';
         if (!isZipName || !ALLOWED_MIME_TYPES.has(file.mimetype)) {
@@ -75,9 +84,9 @@ export function zipUpload(): RequestHandler {
       if (err) {
         if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
           res.status(413).json({
-            error: `File exceeds the ${limitMb} MB upload limit (MAX_UPLOAD_MB)`,
+            error: `File exceeds the ${limitMb} MB upload limit`,
             limitMb,
-            limitBytes: config.maxUploadBytes,
+            limitBytes,
           });
         } else if (err instanceof multer.MulterError || err instanceof UploadRejected) {
           res.status(400).json({

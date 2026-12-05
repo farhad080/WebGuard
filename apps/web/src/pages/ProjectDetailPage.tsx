@@ -9,6 +9,13 @@ import { GradeBadge, StatusBadge } from '../components/Badges';
 import { Dropzone } from '../components/Dropzone';
 import { EmptyState, ErrorState, Loading } from '../components/States';
 import { formatDateTime, formatDuration } from '../lib/findings';
+import {
+  buildStreamingFolderZip,
+  FOLDER_UPLOAD_CONFIG,
+  FolderValidationError,
+  formatFolderBytes,
+  type PreparedFolderSelection,
+} from '../lib/folder-upload';
 
 const active = (s: Scan) => s.status === 'queued' || s.status === 'running';
 
@@ -18,9 +25,17 @@ export function ProjectDetailPage() {
   const qc = useQueryClient();
   const [progress, setProgress] = useState<number | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [selectedFolder, setSelectedFolder] = useState<PreparedFolderSelection | null>(null);
   const handle = useRef<UploadHandle | null>(null);
+  const zipAbortRef = useRef<AbortController | null>(null);
 
-  useEffect(() => () => handle.current?.abort(), []);
+  useEffect(
+    () => () => {
+      zipAbortRef.current?.abort();
+      handle.current?.abort();
+    },
+    [],
+  );
 
   const project = useQuery({
     queryKey: ['project', projectId],
@@ -41,7 +56,15 @@ export function ProjectDetailPage() {
     retry: false,
   });
 
+  const cancelActiveUpload = () => {
+    zipAbortRef.current?.abort();
+    zipAbortRef.current = null;
+    handle.current?.abort();
+    handle.current = null;
+  };
+
   const upload = (file: File) => {
+    setSelectedFolder(null);
     setUploadError(null);
     setProgress(0);
     handle.current = uploadProjectZip(projectId, file, setProgress);
@@ -59,6 +82,52 @@ export function ProjectDetailPage() {
       });
   };
 
+  const startFolderScan = async () => {
+    if (!selectedFolder) return;
+    setUploadError(null);
+    setProgress(0);
+
+    const ac = new AbortController();
+    zipAbortRef.current = ac;
+    const maxUploadMb = limits.data?.maxUploadMb ?? FOLDER_UPLOAD_CONFIG.defaultMaxUploadMb;
+
+    try {
+      const zipFile = await buildStreamingFolderZip(selectedFolder, {
+        maxUploadMb,
+        signal: ac.signal,
+        onProgress: (p) => setProgress(p * 0.2),
+      });
+      zipAbortRef.current = null;
+
+      if (ac.signal.aborted) {
+        setProgress(null);
+        setUploadError('Upload cancelled.');
+        return;
+      }
+
+      handle.current = uploadProjectZip(projectId, zipFile, (p) => setProgress(0.2 + p * 0.8));
+      const scan = await handle.current.promise;
+      handle.current = null;
+      setSelectedFolder(null);
+      void qc.invalidateQueries({ queryKey: ['scans', projectId] });
+      void qc.invalidateQueries({ queryKey: ['projects'] });
+      navigate(`/scans/${scan.id}`);
+    } catch (err: unknown) {
+      zipAbortRef.current = null;
+      handle.current = null;
+      setProgress(null);
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        setUploadError('Upload cancelled.');
+        return;
+      }
+      if (err instanceof FolderValidationError || err instanceof ApiError) {
+        setUploadError(err.message);
+        return;
+      }
+      setUploadError('Upload failed.');
+    }
+  };
+
   if (project.isPending) return <Loading label="Loading project…" />;
   if (project.isError) return <ErrorState title="Project unavailable" error={project.error} />;
 
@@ -70,11 +139,19 @@ export function ProjectDetailPage() {
       </nav>
       <div className="page-head">
         <h1>{project.data.name}</h1>
-        {scans.data?.some((s) => s.status === 'completed') && (
-          <Link className="btn btn-secondary" to={`/projects/${projectId}/history`}>
-            History &amp; compare
+        <div className="report-buttons">
+          <Link
+            className="btn btn-secondary"
+            to={`/autofix?projectId=${encodeURIComponent(projectId)}`}
+          >
+            Auto-Fix a ZIP
           </Link>
-        )}
+          {scans.data?.some((s) => s.status === 'completed') && (
+            <Link className="btn btn-secondary" to={`/projects/${projectId}/history`}>
+              History &amp; compare
+            </Link>
+          )}
+        </div>
       </div>
 
       <section className="card" aria-labelledby="upload-title">
@@ -85,13 +162,75 @@ export function ProjectDetailPage() {
           progress={progress}
           error={uploadError}
           maxUploadMb={limits.data?.maxUploadMb}
+          allowFolder
+          folderOptions={{
+            maxUploadMb: limits.data?.maxUploadMb,
+            maxExtractedMb: limits.data?.maxExtractedMb,
+            maxExtractedFiles: limits.data?.maxExtractedFiles,
+          }}
+          onFolderSelected={(selection) => {
+            setUploadError(null);
+            setSelectedFolder(selection);
+          }}
         />
-        {progress !== null && progress < 1 && (
-          <button
-            type="button"
-            className="btn btn-small btn-ghost"
-            onClick={() => handle.current?.abort()}
+
+        {selectedFolder && progress === null && (
+          <div
+            className="folder-summary"
+            role="region"
+            aria-label="Selected folder summary"
+            data-testid="folder-summary"
           >
+            <dl className="folder-summary-stats">
+              <div>
+                <dt>Folder</dt>
+                <dd className="mono" data-testid="folder-summary-name">
+                  {selectedFolder.folderName}
+                </dd>
+              </div>
+              <div>
+                <dt>Files kept</dt>
+                <dd data-testid="folder-summary-kept">
+                  {selectedFolder.keptFiles.length.toLocaleString()}
+                </dd>
+              </div>
+              <div>
+                <dt>Total size</dt>
+                <dd data-testid="folder-summary-size">
+                  {formatFolderBytes(selectedFolder.totalBytes)}
+                </dd>
+              </div>
+              <div>
+                <dt>Ignored files</dt>
+                <dd data-testid="folder-summary-ignored">
+                  {selectedFolder.ignoredCount.toLocaleString()}
+                </dd>
+              </div>
+            </dl>
+            <div className="folder-summary-actions">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => void startFolderScan()}
+              >
+                Start scan
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => {
+                  setSelectedFolder(null);
+                  setUploadError(null);
+                }}
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+        )}
+
+        {progress !== null && progress < 1 && (
+          <button type="button" className="btn btn-small btn-ghost" onClick={cancelActiveUpload}>
             Cancel upload
           </button>
         )}
