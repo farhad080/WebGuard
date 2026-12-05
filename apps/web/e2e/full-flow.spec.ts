@@ -70,16 +70,19 @@ test('register → login → upload demo → findings → finding → PDF → re
   await table.getByRole('row').filter({ hasText: 'server.js:13' }).getByRole('link').click();
   await expect(page.getByTestId('finding-badges')).toContainText('Critical');
   await expect(page.getByTestId('finding-badges')).toContainText('CWE-89');
-  await expect(page.locator('.monaco-editor .vuln-line').first()).toBeAttached({ timeout: 30_000 });
+  await expect(page.getByTestId('code-panel-scroll').locator('.vuln-line').first()).toBeAttached({
+    timeout: 30_000,
+  });
   await page.getByRole('tab', { name: 'Fix' }).click();
   await expect(page.getByText('After (secure)')).toBeVisible();
 
   // The secret finding's code view is redacted.
   await page.goto(firstScanUrl);
   await table.getByRole('row').filter({ hasText: 'config.js:4' }).getByRole('link').click();
-  await expect(page.locator('.monaco-editor')).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator('.monaco-editor')).toContainText('[redacted');
-  await expect(page.locator('.monaco-editor')).not.toContainText('N0tR3al');
+  const codePanel = page.getByTestId('code-panel-scroll');
+  await expect(codePanel).toBeVisible({ timeout: 30_000 });
+  await expect(codePanel).toContainText('[redacted');
+  await expect(codePanel).not.toContainText('N0tR3al');
 
   // Download the PDF report.
   await page.goto(firstScanUrl);
