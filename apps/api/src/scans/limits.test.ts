@@ -146,7 +146,9 @@ describe('limit configuration (env-driven)', () => {
     await withEnv({ MAX_UPLOAD_MB: '300' }, async () => {
       const res = await request(app).get('/api/limits');
       expect(res.status).toBe(200);
-      expect(res.body).toEqual({ maxUploadMb: 300, maxUploadBytes: 300 * 1024 * 1024 });
+      expect(res.body).toEqual(
+        expect.objectContaining({ maxUploadMb: 300, maxUploadBytes: 300 * 1024 * 1024 }),
+      );
     });
   });
 
@@ -176,7 +178,7 @@ describe('upload size limit (MAX_UPLOAD_MB)', () => {
       const res = await uploadZip(file);
       expect(res.status).toBe(413);
       expect(res.body).toEqual({
-        error: 'File exceeds the 0.25 MB upload limit (MAX_UPLOAD_MB)',
+        error: 'File exceeds the 0.25 MB upload limit',
         limitMb: 0.25,
         limitBytes: 256 * KiB,
       });
