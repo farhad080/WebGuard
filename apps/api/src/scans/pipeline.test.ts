@@ -3,12 +3,7 @@ import { readdir, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  createDefaultDetectorRegistry,
-  DetectorRegistry,
-  exampleTodoComment,
-  type Detector,
-} from '@webguard/analysis';
+import { createDefaultDetectorRegistry, DetectorRegistry, type Detector } from '@webguard/analysis';
 import type { Finding, OwaspCategory, Scan, ScanSummary, Severity } from '@webguard/core';
 import type { Worker } from 'bullmq';
 import request from 'supertest';
@@ -177,7 +172,6 @@ describe('worker (BullMQ + Redis + Postgres, end to end)', () => {
       filesParsed: 2, // src/app.js, src/lib/util.js
       parseErrors: 0,
       detectors: [
-        'example-todo-comment',
         'A5-hardcoded-secrets',
         'A6-weak-crypto',
         'A1-sql-injection',
@@ -328,45 +322,22 @@ describe('processScan detection (detect → de-dup → persist → summary)', ()
         filePath: 'src/server.ts',
         lineStart: 8,
       }),
-      {
-        id: expect.any(String),
-        scanId,
-        detectorId: 'example-todo-comment',
-        owaspCategory: 'A06:2025-Insecure Design',
-        severity: 'info',
-        confidence: 1,
-        filePath: 'src/server.ts',
-        lineStart: 10,
-        lineEnd: 10,
-        snippet: '// TODO SECURITY: add rate limiting to /users before launch',
-        explanation: expect.stringContaining('TODO SECURITY'),
-        fixSuggestion: expect.any(String),
-        contributingDetectors: ['example-todo-comment'],
-        evidence: [expect.stringContaining('TODO SECURITY')],
-        cwe: 'CWE-546',
-        remediation: expect.objectContaining({
-          templateId: 'example-todo-comment',
-          generatedBy: 'template',
-        }),
-        status: 'open',
-        createdAt: expect.any(String),
-      },
     ]);
 
     // Filters still work on real rows.
     const filtered = await request(app)
       .get(`/api/scans/${scanId}/findings`)
-      .query({ severity: 'info' })
+      .query({ severity: 'low' })
       .set('Authorization', alice);
     expect(filtered.body.map((f: { detectorId: string }) => f.detectorId)).toEqual([
-      'example-todo-comment',
+      'A12-security-misconfig',
     ]);
   });
 
   it('summary counts match the persisted findings', async () => {
     const scanId = await uploadMiniExpress();
-    // Only the example detector plus fakes, so the correlation outcome is fully controlled.
-    const registry = new DetectorRegistry([exampleTodoComment]);
+    // Only fake detectors, so the correlation outcome is fully controlled.
+    const registry = new DetectorRegistry([]);
     registry.register(fakeDetector('fake-sqli', 'A05:2025-Injection', 'high', [8, 13]));
     registry.register(fakeDetector('fake-sqli-2', 'A05:2025-Injection', 'critical', [8]));
     registry.register(
@@ -379,8 +350,8 @@ describe('processScan detection (detect → de-dup → persist → summary)', ()
     const rows = await prisma.finding.findMany({ where: { scanId } });
 
     // users.js:8 → fake-sqli + fake-sqli-2 correlate (same line, same category);
-    // fake-secret stays separate (different category). Plus line 13 and the TODO.
-    expect(rows).toHaveLength(4);
+    // fake-secret stays separate (different category). Plus line 13.
+    expect(rows).toHaveLength(3);
     const correlated = rows.find(
       (r) => r.lineStart === 8 && r.owaspCategory === 'A05:2025-Injection',
     );
@@ -404,7 +375,7 @@ describe('processScan detection (detect → de-dup → persist → summary)', ()
       high: 1,
       medium: 1,
       low: 0,
-      info: 1,
+      info: 0,
     });
   });
 
@@ -427,7 +398,6 @@ describe('processScan detection (detect → de-dup → persist → summary)', ()
     ]);
     // Stage order: pattern, then ast (A6, then the broken one), then the dataflow detectors.
     expect(summary.detectors).toEqual([
-      'example-todo-comment',
       'A5-hardcoded-secrets',
       'A6-weak-crypto',
       'broken-detector',
@@ -442,9 +412,9 @@ describe('processScan detection (detect → de-dup → persist → summary)', ()
       'A7-sensitive-file-exposure',
       'A12-security-misconfig',
     ]);
-    // The healthy detectors' findings are still persisted: TODO, SQLi in users.js, XSS in
+    // The healthy detectors' findings are still persisted: SQLi in users.js, XSS in
     // widget.js, and A12's missing-headers + security.txt notes on server.ts.
-    expect(await prisma.finding.count({ where: { scanId } })).toBe(5);
+    expect(await prisma.finding.count({ where: { scanId } })).toBe(4);
   });
 });
 

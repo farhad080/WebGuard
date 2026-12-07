@@ -1,7 +1,7 @@
 import type { FindingFixStatusResponse } from '@webguard/core';
 import { useEffect, useMemo, useState } from 'react';
 import { CopyButton } from '../CopyButton';
-import { Loading } from '../States';
+import { BusyLabel, ElapsedTimer, Loading } from '../States';
 import { BinaryFile, FileUnavailable, TruncatedNotice } from './FileStatus';
 import { describeHunkSummary, SafeCodeLines, type CodePanelMode } from './SafeCodeLines';
 import { useScanFile } from './scan-file';
@@ -255,6 +255,7 @@ export function CodeView({
                 >
                   <span className="spinner" aria-hidden="true" />
                   <span>Fixing…</span>
+                  <ElapsedTimer />
                 </div>
               )}
             </div>
@@ -264,7 +265,7 @@ export function CodeView({
         {effectiveStatus === 'preview' && hasVerifiedFixResult && fix && (
           <div className="code-sticky-bar" data-testid="code-fix-sticky-bar">
             <span className="muted small">
-              Verified (syntax check &amp; WebGuard re-scan passed). Nothing is written until you
+              Verified (syntax check &amp; SAFER re-scan passed). Nothing is written until you
               apply.
             </span>
             <div className="code-sticky-actions">
@@ -274,7 +275,7 @@ export function CodeView({
                 disabled={fix.busyAction !== null}
                 onClick={fix.onCancel}
               >
-                {fix.busyAction === 'cancel' ? 'Cancelling…' : 'Cancel'}
+                {fix.busyAction === 'cancel' ? <BusyLabel>Cancelling…</BusyLabel> : 'Cancel'}
               </button>
               <button
                 type="button"
@@ -282,7 +283,7 @@ export function CodeView({
                 disabled={fix.busyAction !== null}
                 onClick={fix.onApply}
               >
-                {fix.busyAction === 'apply' ? 'Applying…' : 'Apply fix'}
+                {fix.busyAction === 'apply' ? <BusyLabel>Applying…</BusyLabel> : 'Apply fix'}
               </button>
             </div>
           </div>
@@ -301,7 +302,7 @@ export function CodeView({
                   disabled={fix.busyAction !== null}
                   onClick={fix.onUndo}
                 >
-                  {fix.busyAction === 'undo' ? 'Restoring backup…' : 'Undo'}
+                  {fix.busyAction === 'undo' ? <BusyLabel>Restoring backup…</BusyLabel> : 'Undo'}
                 </button>
               </div>
             )}

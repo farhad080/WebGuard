@@ -17,7 +17,6 @@ WebGuard combines three overarching static-analysis styles, executed across five
 - [Detection Styles Used by WebGuard](#detection-styles)
 - [Summary Table](#summary-table)
 - [Shared Detection Foundations](#shared-foundations)
-- [`example-todo-comment` — Security TODO left in code](#example-todo-comment)
 - [`A1-sql-injection` — SQL injection](#a1-sql-injection)
 - [`A2-nosql-injection` — NoSQL injection](#a2-nosql-injection)
 - [`A3-ssti` — Server-side template injection / code evaluation](#a3-ssti)
@@ -37,7 +36,6 @@ WebGuard combines three overarching static-analysis styles, executed across five
 
 | Rule ID                                                     | Vulnerability Name                               | OWASP Category | CWE                                                                                                                                                                                                                 | Severity                                                                   | Patterns | Implementation File                                                       |
 | ----------------------------------------------------------- | ------------------------------------------------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | -------: | ------------------------------------------------------------------------- |
-| [`example-todo-comment`](#example-todo-comment)             | Security TODO left in code                       | undefined      | CWE-546 (Suspicious Comment)                                                                                                                                                                                        | `info`                                                                     |        1 | `packages/analysis/src/detection/detectors/example-todo-comment.ts`       |
 | [`A1-sql-injection`](#a1-sql-injection)                     | SQL injection                                    | undefined      | CWE-89 (Improper Neutralization of Special Elements used in an SQL Command)                                                                                                                                         | `critical` (direct HTTP input to SQL sink) / `high` (indirect/other flows) |        3 | `packages/analysis/src/detection/detectors/a1-sql-injection.ts`           |
 | [`A2-nosql-injection`](#a2-nosql-injection)                 | NoSQL injection                                  | undefined      | CWE-943 (Improper Neutralization of Special Elements in Data Query Logic)                                                                                                                                           | `critical` / `high`                                                        |        3 | `packages/analysis/src/detection/detectors/a2-nosql-injection.ts`         |
 | [`A3-ssti`](#a3-ssti)                                       | Server-side template injection / code evaluation | undefined      | CWE-94 (Improper Control of Generation of Code)                                                                                                                                                                     | `critical` / `high`                                                        |        3 | `packages/analysis/src/detection/detectors/a3-ssti.ts`                    |
@@ -331,63 +329,6 @@ src/config/defaults.json -> categories: []
 ```
 
 **Known limitations:** Only examines path and filename conventions; files inside non-standard static folders not listed in `SERVED_DIRS` are not tagged `static-served`.
-
----
-
-## example-todo-comment — Security TODO left in code {#example-todo-comment}
-
-- **Rule ID:** `example-todo-comment`
-- **OWASP Category:** `undefined`
-- **CWE:** CWE-546 (Suspicious Comment)
-- **Severity:** `info`
-- **Technique Stage:** `pattern`
-- **Implementation:** `packages/analysis/src/detection/detectors/example-todo-comment.ts`
-
-### Overview
-
-Flags `TODO SECURITY` (or `TODO: SECURITY`) comments left in source files. Leftover security TODO markers often indicate unfinished validation, temporary auth bypasses, or missing error handling.
-
-### Detection Patterns
-
-#### TODO-1: Security TODO Comment Matcher (`TODO_SECURITY`)
-
-**Source:** [`packages/analysis/src/detection/detectors/example-todo-comment.ts`](../packages/analysis/src/detection/detectors/example-todo-comment.ts#L12-L12) (lines 12–12)
-
-```typescript
-const TODO_SECURITY = /(?:\/\/|#|\/\*|^\s*\*|<!--|--)\s*TODO\b[\s:(\-[]*SECURITY\b/i;
-```
-
-**Pattern Breakdown:**
-
-| Piece / Token                         | What It Matches                                                                                              |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `(?:\/\/\|#\|\/\*\|^\s*\*\|<!--\|--)` | Matches JS/TS (`//`, `/*`, `*`), Python/Shell (`#`), HTML (`<!--`), or SQL (`--`) comment prefixes.          |
-| `\s*TODO\b[\s:(\-[]*SECURITY\b`       | Requires the word `TODO` followed by optional punctuation and the word `SECURITY`, case-insensitively (`i`). |
-
-**Why this pattern is used:** Avoids noisy matches on ordinary feature `TODO` comments by requiring both `TODO` and `SECURITY` inside a comment prefix.
-
-**Detected (vulnerable) example:**
-
-```javascript
-// TODO: SECURITY add authentication check before shipping
-```
-
-**Not flagged (safe) example:**
-
-```javascript
-// TODO: refactor helper name later
-```
-
-**Known limitations:** Plain `// TODO:` or `// FIXME:` comments without the word `SECURITY` are intentionally ignored.
-
-### Rule-Level Logic
-
-- Scans all source files (`ctx.sourceFiles`) line-by-line via `ctx.readText(sf.path)`.
-- Fixed severity `info`, confidence `0.5`.
-
-### Coverage Gaps
-
-Does not inspect `FIXME` or `HACK` comments unless they contain `TODO` and `SECURITY`.
 
 ---
 

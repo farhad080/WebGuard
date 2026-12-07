@@ -438,6 +438,12 @@ describe('Per-finding Fix (POST /api/findings/:id/fix, /apply, /undo)', () => {
         canUndo: true,
       });
 
+      // Apply writes the fixed-project workspace, never the original upload.
+      const workspaceAfterApply = await readStoredBuffer(`${storageKeys.workspace(scanId)}/app.js`);
+      expect(workspaceAfterApply.toString('utf8')).toContain('const params = [safeName];');
+      const originalAfterApply = await readStoredBuffer(`${storageKeys.extracted(scanId)}/app.js`);
+      expect(Buffer.compare(originalAfterApply, originalBytes)).toBe(0);
+
       const openFindingsAfter = (
         await request(app).get(`/api/scans/${scanId}/findings`).set('Authorization', alice)
       ).body as Finding[];
@@ -460,8 +466,11 @@ describe('Per-finding Fix (POST /api/findings/:id/fix, /apply, /undo)', () => {
         canUndo: false,
       });
 
-      const liveAfterUndo = await readStoredBuffer(`${storageKeys.extracted(scanId)}/app.js`);
+      // The fixed-project workspace is restored byte-for-byte; the original upload never changed.
+      const liveAfterUndo = await readStoredBuffer(`${storageKeys.workspace(scanId)}/app.js`);
       expect(Buffer.compare(liveAfterUndo, originalBytes)).toBe(0);
+      const originalAfterUndo = await readStoredBuffer(`${storageKeys.extracted(scanId)}/app.js`);
+      expect(Buffer.compare(originalAfterUndo, originalBytes)).toBe(0);
 
       const openAfterUndo = (
         await request(app).get(`/api/scans/${scanId}/findings`).set('Authorization', alice)

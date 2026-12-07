@@ -1,6 +1,5 @@
-import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import type { Finding, FindingFixSession, Prisma, Scan } from '@prisma/client';
@@ -36,6 +35,7 @@ import {
 } from './diff-hunks.js';
 import {
   extractEnvVarsFromDiff,
+  mergeEnvExampleContent,
   prepareDependencyManifestUpdate,
   writeOrUpdateEnvExample,
 } from './manifest-deps.js';
@@ -53,6 +53,17 @@ import {
 } from './scope-guard.js';
 import { scanFileWithWebGuard, verifyFileFindingsAfterPatch } from './single-file-scan.js';
 import { checkFileSyntax } from './syntax-check.js';
+import {
+  currentSourcePrefix,
+  ensureWorkspace,
+  materializePrefix,
+  readWorkspaceManifest,
+  readStorageBuffer,
+  recordWorkspaceFix,
+  removeWorkspaceFix,
+  sha256,
+  storageSha256,
+} from './workspace.js';
 
 const SECRETS_DETECTOR = 'A5-hardcoded-secrets';
 
@@ -101,6 +112,8 @@ interface StoredSideEffects extends FindingFixSideEffects {
   manifestPath?: string;
   manifestExisted?: boolean;
   updatedManifestContent?: string;
+  /** SHA-256 of the manifest the preview was built on (null: it did not exist). */
+  manifestBaseHash?: string | null;
   originalLines?: string[];
   fixedLines?: string[];
   hunks?: FindingFixHunk[];
@@ -121,9 +134,13 @@ interface ApplySnapshot {
   envExampleExisted: boolean;
   manifestPath?: string;
   manifestExisted?: boolean;
+  /** Hash of the target file right after Apply; Undo only restores a file that still matches. */
+  appliedTargetHash?: string;
 }
 
 const STALE_LOCK_MS = 10 * 60_000;
+/** A scan Auto-Fix job younger than this that has not finished holds the project's fix lock. */
+const STALE_AUTOFIX_MS = 60 * 60_000;
 
 const UNVERIFIED_STATUS: FindingFixVerification = {
   syntaxOk: false,
@@ -143,8 +160,74 @@ const VERIFIED_OK: FindingFixVerification = {
  */
 const inProcessProjectLocks = new Set<string>();
 
-function sha256(buf: Buffer | string): string {
-  return createHash('sha256').update(buf).digest('hex');
+/** True while a per-finding fix operation holds this project's in-process lock. */
+export function isProjectFixLocked(projectId: string): boolean {
+  return inProcessProjectLocks.has(projectId);
+}
+
+/**
+ * Runs `fn` while holding the project's in-process fix lock, so no fix is applied or undone
+ * meanwhile (e.g. while the fixed-project ZIP is being built). Throws `ProjectFixLockError`
+ * when the lock is taken.
+ */
+export async function withProjectFixLock<T>(projectId: string, fn: () => Promise<T>): Promise<T> {
+  if (inProcessProjectLocks.has(projectId)) throw new ProjectFixLockError();
+  inProcessProjectLocks.add(projectId);
+  try {
+    return await fn();
+  } finally {
+    inProcessProjectLocks.delete(projectId);
+  }
+}
+
+/** Statuses of an Auto-Fix job that is still working (and may still write the workspace). */
+export const ACTIVE_AUTOFIX_STATUSES = ['queued', 'scanning', 'fixing', 'verifying'] as const;
+
+/** The running scan-linked Auto-Fix job of this scan, if any (stale jobs are ignored). */
+export function findActiveScanAutoFix(scanId: string): Promise<{ id: string } | null> {
+  return prisma.autoFixJob.findFirst({
+    where: {
+      scanId,
+      status: { in: [...ACTIVE_AUTOFIX_STATUSES] },
+      createdAt: { gt: new Date(Date.now() - STALE_AUTOFIX_MS) },
+    },
+    select: { id: true },
+  });
+}
+
+async function assertNoActiveScanAutoFix(scanId: string): Promise<void> {
+  if (await findActiveScanAutoFix(scanId)) {
+    throw new ProjectFixLockError(
+      'Auto-Fix is currently running on this scan. Wait for it to finish and try again.',
+    );
+  }
+}
+
+/**
+ * Recomputes the scan rollup over its remaining open findings (inside `tx`) and stores it in
+ * the summary, keeping every other summary field.
+ */
+export async function recomputeScanRollup(
+  tx: Prisma.TransactionClient,
+  scanId: string,
+  previousSummary: ScanSummary | null,
+): Promise<void> {
+  const remainingOpen = await tx.finding.findMany({
+    where: { scanId, status: 'open' },
+    select: { severity: true, owaspCategory: true, confidence: true },
+  });
+  const nextRollup = computeRollup(remainingOpen);
+  const nextSummary: ScanSummary = {
+    ...(previousSummary ?? {}),
+    rollup: nextRollup,
+    findingsTotal: nextRollup.total,
+    findingsBySeverity: nextRollup.bySeverity,
+    findingsByOwaspCategory: nextRollup.byOwaspCategory,
+  };
+  await tx.scan.update({
+    where: { id: scanId },
+    data: { summaryJson: nextSummary as unknown as Prisma.InputJsonObject },
+  });
 }
 
 async function findOwnedFindingWithScan(
@@ -169,18 +252,11 @@ async function isSourceAvailableForFinding(
   scanId: string,
   filePath: string,
 ): Promise<boolean> {
-  const key = `${storageKeys.extracted(scanId)}/${filePath}`;
+  const key = `${await currentSourcePrefix(storage, scanId)}/${filePath}`;
   return storage.exists(key);
 }
 
-async function readFullStorageBuffer(storage: StorageService, key: string): Promise<Buffer> {
-  const chunks: Buffer[] = [];
-  const stream = await storage.getStream(key);
-  for await (const chunk of stream) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-  }
-  return Buffer.concat(chunks);
-}
+const readFullStorageBuffer = readStorageBuffer;
 
 async function getSecretFindingSpansOnFile(
   scanId: string,
@@ -204,30 +280,20 @@ async function loadRedactedLiveFileLines(
   scanId: string,
   filePath: string,
 ): Promise<string[]> {
-  const key = `${storageKeys.extracted(scanId)}/${filePath}`;
+  const key = `${await currentSourcePrefix(storage, scanId)}/${filePath}`;
   if (!(await storage.exists(key))) return [];
   const raw = (await readFullStorageBuffer(storage, key)).toString('utf8');
   const secretSpans = await getSecretFindingSpansOnFile(scanId, filePath, false);
   return redactFileLinesForBrowser(raw, secretSpans);
 }
 
-async function materializeExtractedScanToTemp(
+/** Copies the scan's current source (workspace if fixes were applied, else the original). */
+async function materializeCurrentSourceToTemp(
   storage: StorageService,
   scanId: string,
   destDir: string,
 ): Promise<void> {
-  const prefix = storageKeys.extracted(scanId);
-  const keys = await storage.list(prefix);
-  await mkdir(destDir, { recursive: true });
-  for (const key of keys) {
-    const rel = key.slice(prefix.length + 1);
-    if (!rel || rel.includes('..') || path.isAbsolute(rel)) continue;
-    const target = path.resolve(destDir, ...rel.split('/'));
-    const checkRel = path.relative(path.resolve(destDir), target);
-    if (!checkRel || checkRel.startsWith('..') || path.isAbsolute(checkRel)) continue;
-    await mkdir(path.dirname(target), { recursive: true });
-    await storage.downloadToFile(key, target);
-  }
+  await materializePrefix(storage, await currentSourcePrefix(storage, scanId), destDir);
 }
 
 function toNormalizedFinding(finding: Finding): {
@@ -435,12 +501,18 @@ export async function getFindingFixStatus(
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
   });
 
-  const hasUndoBackup = Boolean(
+  let hasUndoBackup = Boolean(
     finding.status === 'fixed' &&
     latest?.status === 'applied' &&
     latest.backupKey &&
     (await storage.exists(`${latest.backupKey}/target.bin`)),
   );
+  // Undo is only offered while no later fix has changed the file (it would be discarded).
+  const appliedHash = (latest?.snapshotJson as ApplySnapshot | null)?.appliedTargetHash;
+  if (hasUndoBackup && appliedHash) {
+    const liveKey = `${await currentSourcePrefix(storage, finding.scanId)}/${finding.filePath}`;
+    hasUndoBackup = (await storageSha256(storage, liveKey)) === appliedHash;
+  }
 
   const liveFileLines = sourceAvailable
     ? await loadRedactedLiveFileLines(storage, finding.scanId, finding.filePath)
@@ -482,6 +554,7 @@ export async function startFindingFix(
   if (finding.status === 'fixed') {
     throw new FindingFixConflictError('This finding is already marked as fixed.');
   }
+  await assertNoActiveScanAutoFix(finding.scanId);
 
   inProcessProjectLocks.add(projectId);
   let session: FindingFixSession;
@@ -622,8 +695,9 @@ export async function processFindingFixSession(
 
   const tempDir = await mkdtemp(path.join(os.tmpdir(), `webguard-ffix-${sessionId}-`));
   try {
-    // 2. Copy the scan's extracted tree into an isolated temp directory (NEVER touch live files).
-    await materializeExtractedScanToTemp(storage, finding.scanId, tempDir);
+    // 2. Copy the scan's current source (the cumulative workspace once a fix was applied, so
+    //    this fix builds on every earlier one) into an isolated temp directory.
+    await materializeCurrentSourceToTemp(storage, finding.scanId, tempDir);
 
     const absFile = path.resolve(tempDir, ...finding.filePath.split('/'));
     if (!existsSync(absFile)) {
@@ -936,6 +1010,7 @@ export async function processFindingFixSession(
         const manifestRel = manifestCheck.added[0]!.manifest;
         const manifestAbs = path.join(tempDir, ...manifestRel.split('/'));
         const manifestExisted = existsSync(manifestAbs);
+        sideEffects.manifestBaseHash = manifestExisted ? sha256(await readFile(manifestAbs)) : null;
         await manifestCheck.commit();
         sideEffects.addedDependencies = manifestCheck.added as AutoFixAddedDependency[];
         sideEffects.installCommands = [
@@ -1052,13 +1127,16 @@ export async function cancelFindingFixPreview(
 }
 
 /**
- * Applies a verified `preview` session:
- *  1. Acquires the per-project lock.
- *  2. Saves a byte-for-byte backup of the live file (and any side-effect `.env.example` / manifest)
- *     plus a snapshot of all DB findings in that file.
- *  3. Writes the patched file to `scans/<scanId>/extracted/<filePath>`.
- *  4. Re-scans the file, updates line numbers/snippets/statuses of sibling findings in that file,
- *     marks this finding `'fixed'`, and recomputes the scan rollup.
+ * Applies a verified `preview` session into the scan's cumulative fixed-project workspace:
+ *  1. Acquires the per-project lock (and refuses while a scan Auto-Fix is running).
+ *  2. Creates the workspace on the first fix: a copy of the original upload, which itself is
+ *     never modified. Every later fix builds on (and is merged into) the same workspace.
+ *  3. Refuses when the target file or the dependency manifest changed since the preview was
+ *     generated (another fix touched it), and merges `.env.example` into its *current* content,
+ *     so no earlier fix is ever overwritten.
+ *  4. Backs up every file it writes, writes them, re-scans the file, updates sibling findings,
+ *     marks this finding Fixed and recomputes the rollup. Any failure restores the backups, so a
+ *     finding is never marked Fixed without its change in the workspace (and vice versa).
  */
 export async function applyFindingFix(
   userId: string,
@@ -1086,6 +1164,7 @@ export async function applyFindingFix(
       select: { id: true },
     });
     if (activeFixing) throw new ProjectFixLockError();
+    await assertNoActiveScanAutoFix(finding.scanId);
 
     const session = await prisma.findingFixSession.findFirst({
       where: { findingId: finding.id, status: 'preview' },
@@ -1097,8 +1176,9 @@ export async function applyFindingFix(
       );
     }
 
-    const extractedPrefix = storageKeys.extracted(finding.scanId);
-    const liveFileKey = `${extractedPrefix}/${finding.filePath}`;
+    await ensureWorkspace(storage, finding.scanId);
+    const workspacePrefix = storageKeys.workspace(finding.scanId);
+    const liveFileKey = `${workspacePrefix}/${finding.filePath}`;
     if (!(await storage.exists(liveFileKey))) {
       throw new FindingFixConflictError('Source file is no longer available for this scan.');
     }
@@ -1106,40 +1186,57 @@ export async function applyFindingFix(
     const currentRawBytes = await readFullStorageBuffer(storage, liveFileKey);
     if (session.originalContentHash && sha256(currentRawBytes) !== session.originalContentHash) {
       throw new FindingFixConflictError(
-        'The file has changed since this preview was generated. Run Fix again to generate a fresh diff.',
+        'The file has changed since this preview was generated (another fix was applied to it). Run Fix again to build on the latest version.',
       );
+    }
+
+    const sideEffects = (session.sideEffectsJson as StoredSideEffects | null) ?? {};
+
+    // `.env.example`: merge the required variables into the CURRENT file (other fixes may have
+    // added theirs since the preview), never overwrite it with the preview-time copy.
+    const envLiveKey = `${workspacePrefix}/.env.example`;
+    const envBefore = (await storage.exists(envLiveKey))
+      ? await readFullStorageBuffer(storage, envLiveKey)
+      : null;
+    let nextEnvContent: string | undefined;
+    if (sideEffects.requiredEnvVars?.length) {
+      const current = envBefore?.toString('utf8') ?? '';
+      const merged = mergeEnvExampleContent(current, sideEffects.requiredEnvVars);
+      if (envBefore === null || merged !== current) nextEnvContent = merged;
+    } else if (sideEffects.updatedEnvExampleContent !== undefined) {
+      nextEnvContent = sideEffects.updatedEnvExampleContent; // previews from older versions
+    }
+
+    // Dependency manifest: the preview rewrote the whole file, so it may only be applied onto
+    // the exact manifest it was built from.
+    let manifestKey: string | null = null;
+    let manifestBefore: Buffer | null = null;
+    if (sideEffects.manifestPath && sideEffects.updatedManifestContent !== undefined) {
+      manifestKey = `${workspacePrefix}/${sideEffects.manifestPath}`;
+      manifestBefore = (await storage.exists(manifestKey))
+        ? await readFullStorageBuffer(storage, manifestKey)
+        : null;
+      if (sideEffects.manifestBaseHash !== undefined) {
+        const currentHash = manifestBefore ? sha256(manifestBefore) : null;
+        if (currentHash !== sideEffects.manifestBaseHash) {
+          throw new FindingFixConflictError(
+            `${sideEffects.manifestPath} has changed since this preview was generated (another fix updated it). Run Fix again to build on the latest version.`,
+          );
+        }
+      }
     }
 
     const backupPrefix = storageKeys.findingFixBackupRoot(finding.scanId, session.id);
+    // Byte-for-byte backup of the target for Undo (shared side-effect files are restored from
+    // the original upload once no fix remains, see undoFindingFix).
     await storage.put(`${backupPrefix}/target.bin`, currentRawBytes);
-
-    const sideEffects = (session.sideEffectsJson as StoredSideEffects | null) ?? {};
-    const envLiveKey = `${extractedPrefix}/.env.example`;
-    const envExistedNow = await storage.exists(envLiveKey);
-    if (sideEffects.updatedEnvExampleContent !== undefined && envExistedNow) {
-      await storage.put(
-        `${backupPrefix}/env.example.bin`,
-        await readFullStorageBuffer(storage, envLiveKey),
-      );
-    }
-
-    let manifestExistedNow = false;
-    if (sideEffects.manifestPath && sideEffects.updatedManifestContent !== undefined) {
-      const manifestLiveKey = `${extractedPrefix}/${sideEffects.manifestPath}`;
-      manifestExistedNow = await storage.exists(manifestLiveKey);
-      if (manifestExistedNow) {
-        await storage.put(
-          `${backupPrefix}/manifest.bin`,
-          await readFullStorageBuffer(storage, manifestLiveKey),
-        );
-      }
-    }
 
     const fileFindingsBefore = await prisma.finding.findMany({
       where: { scanId: finding.scanId, filePath: finding.filePath },
       orderBy: [{ lineStart: 'asc' }, { id: 'asc' }],
     });
 
+    const patchedBytes = Buffer.from(session.patchedContent, 'utf8');
     const applySnapshot: ApplySnapshot = {
       fileFindings: fileFindingsBefore.map((f) => ({
         id: f.id,
@@ -1149,100 +1246,111 @@ export async function applyFindingFix(
         status: f.status,
       })),
       previousScanSummary: (finding.scan.summaryJson as ScanSummary | null) ?? null,
-      envExampleExisted: envExistedNow,
-      ...(sideEffects.manifestPath
-        ? { manifestPath: sideEffects.manifestPath, manifestExisted: manifestExistedNow }
+      envExampleExisted: envBefore !== null,
+      ...(manifestKey
+        ? { manifestPath: sideEffects.manifestPath, manifestExisted: manifestBefore !== null }
         : {}),
+      appliedTargetHash: sha256(patchedBytes),
     };
 
-    // Write patched file + allowed side-effect files to the scan's extracted storage.
-    await storage.put(liveFileKey, Buffer.from(session.patchedContent, 'utf8'));
-    if (sideEffects.updatedEnvExampleContent !== undefined) {
-      await storage.put(envLiveKey, Buffer.from(sideEffects.updatedEnvExampleContent, 'utf8'));
-    }
-    if (sideEffects.manifestPath && sideEffects.updatedManifestContent !== undefined) {
-      await storage.put(
-        `${extractedPrefix}/${sideEffects.manifestPath}`,
-        Buffer.from(sideEffects.updatedManifestContent, 'utf8'),
-      );
-    }
+    const restoreFiles = async (): Promise<void> => {
+      await storage.put(liveFileKey, currentRawBytes).catch(() => undefined);
+      if (nextEnvContent !== undefined) {
+        await (envBefore ? storage.put(envLiveKey, envBefore) : storage.delete(envLiveKey)).catch(
+          () => undefined,
+        );
+      }
+      if (manifestKey) {
+        await (
+          manifestBefore ? storage.put(manifestKey, manifestBefore) : storage.delete(manifestKey)
+        ).catch(() => undefined);
+      }
+      await storage.deletePrefix(backupPrefix).catch(() => undefined);
+    };
 
-    // Re-scan the live file to compute updated line numbers & statuses of sibling findings!
-    await materializeExtractedScanToTemp(storage, finding.scanId, tempDir);
-    const postScan = await scanFileWithWebGuard(tempDir, finding.filePath, detectors);
-
-    const beforeLineCount = currentRawBytes
-      .toString('utf8')
-      .replace(/\r\n/g, '\n')
-      .split('\n').length;
-    const afterLineCount = session.patchedContent.replace(/\r\n/g, '\n').split('\n').length;
-    const lineDelta = afterLineCount - beforeLineCount;
-
-    const openSiblings = fileFindingsBefore.filter(
-      (f) => f.id !== finding.id && f.status === 'open',
-    );
-    const pairings = pairRemainingFindings(
-      openSiblings,
-      postScan.findingsOnFile,
-      finding.lineEnd,
-      lineDelta,
-    );
-
-    await prisma.$transaction(async (tx) => {
-      // Mark this finding Fixed
-      await tx.finding.update({
-        where: { id: finding.id },
-        data: { status: 'fixed' },
-      });
-
-      // Update line numbers, snippets, and statuses of other findings in the same file
-      for (const { row, matched } of pairings) {
-        if (matched) {
-          await tx.finding.update({
-            where: { id: row.id },
-            data: {
-              lineStart: matched.lineStart,
-              lineEnd: matched.lineEnd,
-              snippet: matched.snippet || row.snippet,
-            },
-          });
-        } else {
-          await tx.finding.update({
-            where: { id: row.id },
-            data: { status: 'fixed' },
-          });
-        }
+    let closedSiblingIds: string[] = [];
+    try {
+      // Write the patched file + allowed side-effect files into the workspace.
+      await storage.put(liveFileKey, patchedBytes);
+      if (nextEnvContent !== undefined) {
+        await storage.put(envLiveKey, Buffer.from(nextEnvContent, 'utf8'));
+      }
+      if (manifestKey) {
+        await storage.put(manifestKey, Buffer.from(sideEffects.updatedManifestContent!, 'utf8'));
       }
 
-      // Recompute scan rollup over remaining open findings
-      const remainingOpen = await tx.finding.findMany({
-        where: { scanId: finding.scanId, status: 'open' },
-        select: { severity: true, owaspCategory: true, confidence: true },
-      });
-      const nextRollup = computeRollup(remainingOpen);
-      const prevSummary = (finding.scan.summaryJson as ScanSummary | null) ?? {};
-      const nextSummary: ScanSummary = {
-        ...prevSummary,
-        rollup: nextRollup,
-        findingsTotal: nextRollup.total,
-        findingsBySeverity: nextRollup.bySeverity,
-        findingsByOwaspCategory: nextRollup.byOwaspCategory,
-      };
-      await tx.scan.update({
-        where: { id: finding.scanId },
-        data: { summaryJson: nextSummary as unknown as Prisma.InputJsonObject },
-      });
+      // Re-scan the live file to compute updated line numbers & statuses of sibling findings.
+      await materializePrefix(storage, workspacePrefix, tempDir);
+      const postScan = await scanFileWithWebGuard(tempDir, finding.filePath, detectors);
 
-      await tx.findingFixSession.update({
-        where: { id: session.id },
-        data: {
-          status: 'applied',
-          backupKey: backupPrefix,
-          snapshotJson: applySnapshot as unknown as Prisma.InputJsonObject,
-          patchedContent: null,
-        },
+      const beforeLineCount = currentRawBytes
+        .toString('utf8')
+        .replace(/\r\n/g, '\n')
+        .split('\n').length;
+      const afterLineCount = session.patchedContent.replace(/\r\n/g, '\n').split('\n').length;
+      const lineDelta = afterLineCount - beforeLineCount;
+
+      const openSiblings = fileFindingsBefore.filter(
+        (f) => f.id !== finding.id && f.status === 'open',
+      );
+      const pairings = pairRemainingFindings(
+        openSiblings,
+        postScan.findingsOnFile,
+        finding.lineEnd,
+        lineDelta,
+      );
+      closedSiblingIds = pairings.filter((p) => !p.matched).map((p) => p.row.id);
+
+      await prisma.$transaction(async (tx) => {
+        await tx.finding.update({ where: { id: finding.id }, data: { status: 'fixed' } });
+
+        // Update line numbers, snippets, and statuses of other findings in the same file
+        for (const { row, matched } of pairings) {
+          await tx.finding.update({
+            where: { id: row.id },
+            data: matched
+              ? {
+                  lineStart: matched.lineStart,
+                  lineEnd: matched.lineEnd,
+                  snippet: matched.snippet || row.snippet,
+                }
+              : { status: 'fixed' },
+          });
+        }
+
+        await recomputeScanRollup(
+          tx,
+          finding.scanId,
+          (finding.scan.summaryJson as ScanSummary | null) ?? null,
+        );
+
+        await tx.findingFixSession.update({
+          where: { id: session.id },
+          data: {
+            status: 'applied',
+            backupKey: backupPrefix,
+            snapshotJson: applySnapshot as unknown as Prisma.InputJsonObject,
+            patchedContent: null,
+          },
+        });
       });
-    });
+    } catch (err) {
+      await restoreFiles();
+      throw err;
+    }
+
+    await recordWorkspaceFix(storage, finding.scanId, {
+      kind: 'finding-fix',
+      id: session.id,
+      findingIds: [finding.id, ...closedSiblingIds],
+      files: [
+        finding.filePath,
+        ...(nextEnvContent !== undefined ? ['.env.example'] : []),
+        ...(manifestKey ? [sideEffects.manifestPath!] : []),
+      ],
+    }).catch((err) =>
+      console.error(`[finding-fix] could not update workspace manifest of ${finding.scanId}`, err),
+    );
 
     return getFindingFixStatus(userId, findingId, storage);
   } finally {
@@ -1253,7 +1361,9 @@ export async function applyFindingFix(
 
 /**
  * Restores the byte-for-byte backup of the file (plus any `.env.example` / manifest side effects)
- * and restores all finding rows and scan rollup back to their exact pre-Apply state.
+ * in the workspace and restores all finding rows and scan rollup to their pre-Apply state.
+ * Refused when a later fix (or Auto-Fix) changed the same file since, because restoring the
+ * backup would silently discard that later fix. Side-effect files changed since are kept as-is.
  */
 export async function undoFindingFix(
   userId: string,
@@ -1277,6 +1387,7 @@ export async function undoFindingFix(
       select: { id: true },
     });
     if (activeFixing) throw new ProjectFixLockError();
+    await assertNoActiveScanAutoFix(finding.scanId);
 
     const session = await prisma.findingFixSession.findFirst({
       where: { findingId: finding.id, status: 'applied' },
@@ -1291,30 +1402,47 @@ export async function undoFindingFix(
       throw new FindingFixConflictError('Backup file is no longer available on disk.');
     }
 
-    const extractedPrefix = storageKeys.extracted(finding.scanId);
-    const liveFileKey = `${extractedPrefix}/${finding.filePath}`;
-    const exactOriginalBytes = await readFullStorageBuffer(storage, targetBackupKey);
-    await storage.put(liveFileKey, exactOriginalBytes);
-
+    // Fixes applied before workspaces existed were written to the extracted tree; the
+    // workspace copies that state, so undoing them works the same way.
+    await ensureWorkspace(storage, finding.scanId);
+    const workspacePrefix = storageKeys.workspace(finding.scanId);
+    const liveFileKey = `${workspacePrefix}/${finding.filePath}`;
     const snapshot = session.snapshotJson as unknown as ApplySnapshot;
-    const envLiveKey = `${extractedPrefix}/.env.example`;
-    const envBackupKey = `${session.backupKey}/env.example.bin`;
-    if (await storage.exists(envBackupKey)) {
-      await storage.put(envLiveKey, await readFullStorageBuffer(storage, envBackupKey));
-    } else if (!snapshot.envExampleExisted) {
-      const sideEffects = (session.sideEffectsJson as StoredSideEffects | null) ?? {};
-      if (sideEffects.updatedEnvExampleContent !== undefined) {
-        await storage.delete(envLiveKey).catch(() => undefined);
+
+    if (snapshot.appliedTargetHash) {
+      const currentHash = await storageSha256(storage, liveFileKey);
+      if (currentHash !== snapshot.appliedTargetHash) {
+        throw new FindingFixConflictError(
+          `${finding.filePath} was changed by a later fix after this one was applied. Undo the later fixes on this file first, so they are not lost.`,
+        );
       }
     }
 
-    if (snapshot.manifestPath) {
-      const manifestLiveKey = `${extractedPrefix}/${snapshot.manifestPath}`;
-      const manifestBackupKey = `${session.backupKey}/manifest.bin`;
-      if (await storage.exists(manifestBackupKey)) {
-        await storage.put(manifestLiveKey, await readFullStorageBuffer(storage, manifestBackupKey));
-      } else if (!snapshot.manifestExisted) {
-        await storage.delete(manifestLiveKey).catch(() => undefined);
+    const exactOriginalBytes = await readFullStorageBuffer(storage, targetBackupKey);
+    await storage.put(liveFileKey, exactOriginalBytes);
+
+    // Side-effect files (`.env.example`, dependency manifest) are shared between fixes: a later
+    // fix may rely on a variable or dependency this one added without writing it again. While
+    // other fixes remain in the workspace they are left as they are (an extra empty `KEY=` line
+    // or dependency is harmless, a missing one is not); when this was the last remaining fix,
+    // they are restored to the original upload exactly.
+    const manifest = await readWorkspaceManifest(storage, finding.scanId);
+    const otherFixesRemain = (manifest?.fixes ?? []).some(
+      (f) => !(f.kind === 'finding-fix' && f.id === session.id),
+    );
+    const touched = [finding.filePath];
+    if (!otherFixesRemain) {
+      const sideFiles = ['.env.example', ...(snapshot.manifestPath ? [snapshot.manifestPath] : [])];
+      for (const rel of sideFiles) {
+        if (rel === finding.filePath) continue;
+        const originalKey = `${storageKeys.extracted(finding.scanId)}/${rel}`;
+        const liveKey = `${workspacePrefix}/${rel}`;
+        if (await storage.exists(originalKey)) {
+          await storage.put(liveKey, await readFullStorageBuffer(storage, originalKey));
+        } else {
+          await storage.delete(liveKey).catch(() => undefined);
+        }
+        touched.push(rel);
       }
     }
 
@@ -1331,25 +1459,8 @@ export async function undoFindingFix(
         });
       }
 
-      if (snapshot.previousScanSummary) {
-        await tx.scan.update({
-          where: { id: finding.scanId },
-          data: {
-            summaryJson: snapshot.previousScanSummary as unknown as Prisma.InputJsonObject,
-          },
-        });
-      } else {
-        const openRows = await tx.finding.findMany({
-          where: { scanId: finding.scanId, status: 'open' },
-          select: { severity: true, owaspCategory: true, confidence: true },
-        });
-        await tx.scan.update({
-          where: { id: finding.scanId },
-          data: {
-            summaryJson: { rollup: computeRollup(openRows) } as unknown as Prisma.InputJsonObject,
-          },
-        });
-      }
+      // Recompute rather than restore the old rollup: other files may have been fixed since.
+      await recomputeScanRollup(tx, finding.scanId, snapshot.previousScanSummary);
 
       await tx.findingFixSession.update({
         where: { id: session.id },
@@ -1357,6 +1468,13 @@ export async function undoFindingFix(
       });
     });
 
+    await removeWorkspaceFix(storage, finding.scanId, 'finding-fix', session.id, touched).catch(
+      (err) =>
+        console.error(
+          `[finding-fix] could not update workspace manifest of ${finding.scanId}`,
+          err,
+        ),
+    );
     await storage.deletePrefix(session.backupKey).catch(() => undefined);
     return getFindingFixStatus(userId, findingId, storage);
   } finally {

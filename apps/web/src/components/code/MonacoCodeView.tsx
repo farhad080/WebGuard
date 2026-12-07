@@ -1,7 +1,7 @@
 import Editor, { type OnMount } from '@monaco-editor/react';
 import { useEffect, useRef } from 'react';
+import { ElapsedTimer } from '../States';
 import { languageForPath } from '../../lib/findings';
-import { useColorMode } from '../../lib/theme';
 import { clampRange, type FileMark } from './scan-file';
 import './monaco-setup';
 
@@ -34,7 +34,6 @@ export default function MonacoCodeView({
   marks = NO_MARKS,
   ariaLabel,
 }: CodeViewProps) {
-  const mode = useColorMode();
   const editorRef = useRef<MonacoEditor | null>(null);
   const decorations = useRef<{ clear: () => void } | null>(null);
 
@@ -99,8 +98,12 @@ export default function MonacoCodeView({
       path={path}
       value={code}
       language={languageForPath(path)}
-      theme={mode === 'dark' ? 'vs-dark' : 'vs'}
-      loading={<span className="muted">Loading editor…</span>}
+      theme="vs"
+      loading={
+        <span className="muted">
+          Loading editor… <ElapsedTimer />
+        </span>
+      }
       onMount={(editor) => {
         editorRef.current = editor;
         highlight(editor);

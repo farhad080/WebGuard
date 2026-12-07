@@ -391,6 +391,19 @@ export async function writeOrUpdateEnvExample(
     existing = await readFile(envExamplePath, 'utf8');
   }
 
+  const next = mergeEnvExampleContent(existing, unique);
+  if (next !== existing) await writeFile(envExamplePath, next, 'utf8');
+
+  return unique;
+}
+
+/**
+ * Returns `existing` with an empty `KEY=` line appended for every variable it does not define
+ * yet (unchanged when all are defined). Pure, so callers can merge into the current file at
+ * apply time instead of overwriting it with a stale copy.
+ */
+export function mergeEnvExampleContent(existing: string, envVars: Iterable<string>): string {
+  const unique = [...new Set([...envVars].map((v) => v.trim()).filter(Boolean))].sort();
   const definedKeys = new Set<string>();
   for (const line of existing.split(/\r?\n/)) {
     const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line);
@@ -398,14 +411,10 @@ export async function writeOrUpdateEnvExample(
   }
 
   const missing = unique.filter((k) => !definedKeys.has(k));
-  if (missing.length > 0) {
-    const header =
-      '# Required environment variables added by WebGuard Auto-Fix (set real values at deploy time)';
-    const block = [header, ...missing.map((k) => `${k}=`)].join('\n');
-    const prefix = existing.trimEnd();
-    const next = prefix ? `${prefix}\n\n${block}\n` : `${block}\n`;
-    await writeFile(envExamplePath, next, 'utf8');
-  }
-
-  return unique;
+  if (missing.length === 0) return existing;
+  const header =
+    '# Required environment variables added by WebGuard Auto-Fix (set real values at deploy time)';
+  const block = [header, ...missing.map((k) => `${k}=`)].join('\n');
+  const prefix = existing.trimEnd();
+  return prefix ? `${prefix}\n\n${block}\n` : `${block}\n`;
 }

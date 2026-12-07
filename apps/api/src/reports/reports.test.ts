@@ -86,7 +86,7 @@ describe('computeRollup (risk model)', () => {
     const r = computeRollup([
       { severity: 'high', owaspCategory: 'A05:2025-Injection', confidence: 0.5 }, // 2.5
       { severity: 'medium', owaspCategory: 'A02:2025-Security Misconfiguration', confidence: 1 }, // 2
-      { severity: 'info', owaspCategory: 'A06:2025-Insecure Design', confidence: 1 }, // 0
+      { severity: 'info', owaspCategory: 'A04:2025-Cryptographic Failures', confidence: 1 }, // 0
     ]);
     expect(r.weightedRisk).toBe(4.5);
     expect(r.riskScore).toBe(Math.round(100 * (1 - Math.exp(-4.5 / RISK_MODEL.saturation))));

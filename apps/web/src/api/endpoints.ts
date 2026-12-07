@@ -4,6 +4,7 @@ import type {
   AutoFixJob,
   Finding,
   FindingFixStatusResponse,
+  FixedProjectStatus,
   OwaspCategory,
   Project,
   ProjectWithLastScan,
@@ -115,6 +116,19 @@ export const api = {
     }
     return res.blob();
   },
+
+  // fixed project: the original upload plus every applied fix, as one ZIP
+  getFixedProjectStatus: (scanId: string) =>
+    apiJson<FixedProjectStatus>(`/api/scans/${enc(scanId)}/fixed-project/status`),
+  /** Resolves to the ZIP and its suggested file name (from Content-Disposition). */
+  downloadFixedProject: async (scanId: string): Promise<{ blob: Blob; fileName: string }> => {
+    const res = await apiFetch(`/api/scans/${enc(scanId)}/fixed-project`);
+    const match = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '');
+    return { blob: await res.blob(), fileName: match?.[1] ?? 'fixed-project.zip' };
+  },
+  /** Runs Auto-Fix on the scan's fixed project (keeps every fix already applied). */
+  startScanAutoFix: (scanId: string) =>
+    apiJson<AutoFixJob>(`/api/scans/${enc(scanId)}/autofix`, { method: 'POST' }),
 
   // auto-fix
   listAutoFixJobs: (projectId?: string) =>

@@ -347,8 +347,8 @@ report and UI filtering.
    SSTI, and XSS all fall under A05 Injection but need different fixes.
 
 **Self-registering registry.** A detector module calls `registerDetector({...})` and is
-imported once from `detectors/index.ts`. The engine never changes. `example-todo-comment`
-(pattern, `info`, confidence 1.0) flags `TODO SECURITY` comments and serves as a template.
+imported once from `detectors/index.ts`. The engine never changes. Detectors only report
+OWASP 2025 categories A01–A05; A06–A10 are not covered and are not shown in the UI.
 
 ## Detectors
 

@@ -12,8 +12,6 @@ import {
   needsReview,
   splitOwasp,
 } from '../lib/findings';
-import { api } from '../api/endpoints';
-import { AiPromptButton } from './ai/AiPromptButton';
 import { ConfidenceBadge, OwaspBadge, ReviewBadges, SeverityBadge } from './Badges';
 import { FileViewer } from './code/FileViewer';
 import { EmptyState } from './States';
@@ -113,11 +111,6 @@ export function FindingsTable({ findings }: { findings: Finding[] }) {
   const active =
     filters.severity.length > 0 || filters.owasp || filters.minConfidence > 0 || filters.file;
   const reviewCount = rows.filter(needsReview).length;
-  // Over the whole scan (not the filtered rows): the combined prompt covers the scan.
-  const severeCount = findings.filter(
-    (f) => f.severity === 'critical' || f.severity === 'high',
-  ).length;
-  const scanId = findings[0]?.scanId;
 
   const sortHeader = (key: SortKey, label: string) => (
     <th
@@ -209,15 +202,6 @@ export function FindingsTable({ findings }: { findings: Finding[] }) {
         Showing {rows.length} of {findings.length} findings
         {reviewCount > 0 && ` · ${reviewCount} need manual review (candidate or low confidence)`}
       </p>
-
-      {severeCount > 0 && scanId && (
-        <div className="findings-ai" data-testid="fix-all-severe">
-          <AiPromptButton
-            label={`Fix all Critical & High (${severeCount})`}
-            load={(tool) => api.scanAiPrompt(scanId, { severity: ['critical', 'high'] }, tool)}
-          />
-        </div>
-      )}
 
       {findings.length === 0 ? (
         <EmptyState title="No findings">

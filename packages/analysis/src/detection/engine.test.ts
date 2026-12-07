@@ -1,6 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
+import { rm } from 'node:fs/promises';
 import type { OwaspCategory } from '@webguard/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { materializeMiniExpress } from '../../test/fixture-project.js';
@@ -192,57 +190,6 @@ describe('DetectionEngine', () => {
   });
 });
 
-describe('example-todo-comment detector', () => {
-  it('flags a TODO SECURITY comment with the exact file, line, and snippet', async () => {
-    const onlyExample = new DetectorRegistry([
-      createDefaultDetectorRegistry().get('example-todo-comment')!,
-    ]);
-    const result = await new DetectionEngine(onlyExample, { logger: silent }).run(ctx);
-    const findings = dedupeFindings(result.findings);
-    expect(result.detectorErrors).toEqual([]);
-    expect(findings).toEqual([
-      {
-        detectorId: 'example-todo-comment',
-        owaspCategory: 'A06:2025-Insecure Design',
-        severity: 'info',
-        confidence: 1,
-        filePath: 'src/server.ts',
-        lineStart: 10,
-        lineEnd: 10,
-        snippet: '// TODO SECURITY: add rate limiting to /users before launch',
-        explanation: expect.stringContaining('TODO SECURITY'),
-        fixSuggestion: expect.any(String),
-        contributingDetectors: ['example-todo-comment'],
-        evidence: [expect.stringContaining('TODO SECURITY')],
-        cwe: 'CWE-546',
-      },
-    ]);
-  });
-
-  it('matches common comment styles but not plain prose or code', async () => {
-    const dir = await mkdtemp(path.join(os.tmpdir(), 'webguard-todo-'));
-    try {
-      const lines = [
-        '# TODO SECURITY: rotate keys', // 1 yes
-        '/* todo(security) validate */', // 2 yes
-        ' * TODO: Security review', // 3 yes
-        '<!-- TODO SECURITY csp -->', // 4 yes
-        'const msg = "TODO SECURITY";', // 5 no (string, not comment)
-        '// TODO: refactor', // 6 no (not security)
-      ];
-      await writeFile(path.join(dir, 'notes.py'), lines.join('\n'));
-      const profile = await new ProfilerService().profile(dir);
-      const localCtx = createDetectionContext({ rootDir: dir, profile, files: [] });
-      const found = await createDefaultDetectorRegistry()
-        .get('example-todo-comment')!
-        .run(localCtx);
-      expect(found.map((f) => f.lineStart)).toEqual([1, 2, 3, 4]);
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
-  });
-});
-
 describe('dedupeFindings', () => {
   it('collapses duplicates from the same detector at the same place', () => {
     const out = dedupeFindings([
@@ -338,12 +285,12 @@ describe('scoring helpers', () => {
       countFindings([
         { severity: 'high', owaspCategory: 'A05:2025-Injection' },
         { severity: 'high', owaspCategory: 'A05:2025-Injection' },
-        { severity: 'info', owaspCategory: 'A06:2025-Insecure Design' },
+        { severity: 'info', owaspCategory: 'A04:2025-Cryptographic Failures' },
       ]),
     ).toEqual({
       total: 3,
       bySeverity: { critical: 0, high: 2, medium: 0, low: 0, info: 1 },
-      byOwaspCategory: { 'A05:2025-Injection': 2, 'A06:2025-Insecure Design': 1 },
+      byOwaspCategory: { 'A05:2025-Injection': 2, 'A04:2025-Cryptographic Failures': 1 },
     });
   });
 });
@@ -368,10 +315,10 @@ describe('getSnippet', () => {
 });
 
 describe('DetectorRegistry', () => {
-  it('includes the built-in example detector and refuses duplicate ids', () => {
+  it('includes the built-in detectors and refuses duplicate ids', () => {
     const registry = createDefaultDetectorRegistry();
-    expect(registry.list().map((d) => d.id)).toContain('example-todo-comment');
-    expect(() => registry.register(registry.get('example-todo-comment')!)).toThrow(
+    expect(registry.list().map((d) => d.id)).toContain('A1-sql-injection');
+    expect(() => registry.register(registry.get('A1-sql-injection')!)).toThrow(
       /already registered/,
     );
   });

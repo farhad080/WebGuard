@@ -52,6 +52,8 @@ import {
   verifyShiftedFixesOnFile,
 } from './single-file-scan.js';
 import { checkFileSyntax } from './syntax-check.js';
+import { commitAutoFixToWorkspace } from './scan-autofix.js';
+import { currentSourcePrefix, materializePrefix } from './workspace.js';
 import { archiveDirectoryToZip } from './zip-archive.js';
 
 export interface ProcessAutoFixOptions {
@@ -188,7 +190,17 @@ export async function processAutoFixJob(
   try {
     await sweepExpiredAutoFixDownloads(storage).catch(() => undefined);
 
-    if (!(await storage.exists(rawZipKey))) {
+    // A scan-linked job works on that scan's fixed-project workspace instead of an upload.
+    const scanId = jobRow.scanId;
+    if (scanId) {
+      const scanRow = await prisma.scan.findUnique({ where: { id: scanId } });
+      if (!scanRow || scanRow.status !== 'completed') {
+        throw new ExtractionError('The scan of this Auto-Fix job is not available');
+      }
+      if (!(await storage.exists(storageKeys.extracted(scanId)))) {
+        throw new ExtractionError('The source files of this scan are no longer stored');
+      }
+    } else if (!(await storage.exists(rawZipKey))) {
       throw new ExtractionError('No uploaded archive found for this Auto-Fix job');
     }
 
@@ -215,12 +227,24 @@ export async function processAutoFixJob(
       }
     }
 
-    const localZipPath = path.join(tempDir, 'upload.zip');
     const extractDir = path.join(tempDir, 'project');
-    await storage.downloadToFile(rawZipKey, localZipPath);
-
-    // 1. Safe unzip
-    const extracted = await extractor.extract(localZipPath, extractDir);
+    let filesExtracted: number;
+    /** Scan mode: hash of every file the run started from, to merge back without overwriting. */
+    let baseline: Map<string, string> | null = null;
+    if (scanId) {
+      // 1. Copy the scan's current state (all previously applied fixes included).
+      baseline = await materializePrefix(
+        storage,
+        await currentSourcePrefix(storage, scanId),
+        extractDir,
+      );
+      filesExtracted = baseline.size;
+    } else {
+      const localZipPath = path.join(tempDir, 'upload.zip');
+      await storage.downloadToFile(rawZipKey, localZipPath);
+      // 1. Safe unzip
+      filesExtracted = (await extractor.extract(localZipPath, extractDir)).filesExtracted;
+    }
 
     // 2. Run existing WebGuard scanner as-is
     const analysis = await analyzeProject(extractDir, {
@@ -717,6 +741,25 @@ export async function processAutoFixJob(
 
     const requiredEnvVars = await writeOrUpdateEnvExample(extractDir, collectedEnvVars);
 
+    // Scan mode: merge the verified changes into the scan's workspace and close the findings
+    // they fixed (before the report is written, so the report never lands in the project).
+    if (scanId && baseline) {
+      const commit = await commitAutoFixToWorkspace({
+        storage,
+        scanId,
+        jobId,
+        projectDir: extractDir,
+        baseline,
+        results,
+        detectors,
+      });
+      if (commit.conflictedFiles.length > 0) {
+        console.warn(
+          `[worker] autofix ${jobId}: left ${commit.conflictedFiles.length} file(s) changed meanwhile untouched`,
+        );
+      }
+    }
+
     const fixedCount = results.filter((r) => r.outcome === 'fixed').length;
     const failedVerificationCount = results.filter(
       (r) => r.outcome === 'failed_verification',
@@ -729,7 +772,7 @@ export async function processAutoFixJob(
       endpointUrl: configuredEndpoint,
       llmAvailable,
       ...(llmUnavailableReason ? { llmUnavailableReason } : {}),
-      filesExtracted: extracted.filesExtracted,
+      filesExtracted,
       totalFindings,
       fixedCount,
       failedVerificationCount,

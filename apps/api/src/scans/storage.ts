@@ -203,7 +203,15 @@ export const storageKeys = {
   /** Everything stored for a scan (upload, extracted tree, reports). */
   scanRoot: (scanId: string) => `scans/${scanId}`,
   rawZip: (scanId: string) => `scans/${scanId}/raw.zip`,
+  /** The original uploaded files. Never modified after the scan completes. */
   extracted: (scanId: string) => `scans/${scanId}/extracted`,
+  /**
+   * The cumulative "fixed project": a copy of `extracted` created on the first applied fix, into
+   * which every later per-finding fix and scan Auto-Fix is merged.
+   */
+  workspace: (scanId: string) => `scans/${scanId}/workspace`,
+  /** Workspace manifest (applied fixes, modified files). Its presence marks the workspace ready. */
+  workspaceManifest: (scanId: string) => `scans/${scanId}/workspace.json`,
   /** Auto-Fix job storage keys (raw upload deleted after job; fixed.zip expires by TTL). */
   autoFixRoot: (jobId: string) => `autofix/${jobId}`,
   autoFixRawZip: (jobId: string) => `autofix/${jobId}/raw.zip`,

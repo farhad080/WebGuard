@@ -14,7 +14,7 @@ import {
 import { AiPromptButton } from '../components/ai/AiPromptButton';
 import { CodeView, type CodeViewFixProps } from '../components/code/CodeView';
 import { CopyButton } from '../components/CopyButton';
-import { ErrorState, Loading } from '../components/States';
+import { BusyLabel, ErrorState, Loading } from '../components/States';
 import { Tabs } from '../components/Tabs';
 import { confidenceBand, isCandidate } from '../lib/findings';
 
@@ -86,6 +86,7 @@ function useFindingFixController(finding: Finding | undefined): FindingFixContro
       qc.invalidateQueries({ queryKey: ['scan-file', finding.scanId] }),
       qc.invalidateQueries({ queryKey: ['findings', finding.scanId] }),
       qc.invalidateQueries({ queryKey: ['scan', finding.scanId] }),
+      qc.invalidateQueries({ queryKey: ['fixed-project', finding.scanId] }),
     ]);
   };
 
@@ -212,13 +213,7 @@ function FindingFixControl({ finding, fix }: { finding: Finding; fix: FindingFix
               disabled={isFixing || effectiveStatus === 'preview'}
               onClick={fix.onStart}
             >
-              {isFixing ? (
-                <>
-                  <span className="spinner" aria-hidden="true" /> Fixing…
-                </>
-              ) : (
-                'Fix this issue'
-              )}
+              {isFixing ? <BusyLabel spinner>Fixing…</BusyLabel> : 'Fix this issue'}
             </button>
           </div>
         )}

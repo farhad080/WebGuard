@@ -15,7 +15,7 @@ import { useChartTheme } from '../../lib/theme';
 import { ChartTooltip } from './ChartTooltip';
 
 /**
- * Findings per OWASP Top 10:2025 category — one nominal series, so every bar is slot-1 blue
+ * Findings per OWASP Top 5:2025 category (A01–A05, the ones SAFER detects) — one nominal series, so every bar is slot-1 blue
  * (no legend; the title names it). Horizontal bars, ranked, with the count at each bar end.
  */
 export function OwaspBars({ rollup }: { rollup: ScanRollup }) {
@@ -34,7 +34,7 @@ export function OwaspBars({ rollup }: { rollup: ScanRollup }) {
   return (
     <section className="card chart-card" aria-labelledby="owasp-title">
       <header className="chart-head">
-        <h3 id="owasp-title">Findings by OWASP Top 10:2025 category</h3>
+        <h3 id="owasp-title">Findings by OWASP Top 5:2025 category</h3>
         <button
           type="button"
           className="btn btn-small btn-ghost"

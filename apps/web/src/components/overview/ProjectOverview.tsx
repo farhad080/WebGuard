@@ -110,6 +110,8 @@ export function ProjectOverview({
 
       <Tiles stats={stats} />
 
+      <SecurityCard stats={stats} onOpenFile={openFile} />
+
       <div className="overview-grid">
         <LanguagesChart languages={stats.languages} />
         <LocCard stats={stats} />
@@ -133,16 +135,14 @@ export function ProjectOverview({
         </section>
         <div className="overview-stack">
           <StackCard stats={stats} />
-          <FilesCard stats={stats} onOpenFile={openFile} />
+          <ScanInfoCard stats={stats} />
         </div>
       </div>
 
       <div className="overview-grid">
         <DependenciesCard stats={stats} />
-        <SecurityCard stats={stats} onOpenFile={openFile} />
+        <FilesCard stats={stats} onOpenFile={openFile} />
       </div>
-
-      <ScanInfoCard stats={stats} />
 
       {viewing && (
         <FileViewer
@@ -227,6 +227,21 @@ function Tiles({ stats }: { stats: ProjectStats }) {
   );
 }
 
+/** Languages grouped by how deeply they are analysed, deepest first. */
+function depthGroups(languages: ProjectStats['languages']) {
+  const groups = new Map<string, { label: string; full: boolean; languages: string[] }>();
+  for (const l of languages) {
+    const g = groups.get(l.analysisLabel) ?? {
+      label: l.analysisLabel,
+      full: l.analysisDepth === 'full-ast',
+      languages: [],
+    };
+    g.languages.push(languageName(l.language));
+    groups.set(l.analysisLabel, g);
+  }
+  return [...groups.values()].sort((x, y) => Number(y.full) - Number(x.full));
+}
+
 /** Code vs comment vs blank: one series (share of lines) per row, value in text ink. */
 function LocCard({ stats }: { stats: ProjectStats }) {
   const loc = stats.size.loc;
@@ -252,14 +267,18 @@ function LocCard({ stats }: { stats: ProjectStats }) {
             ))}
           </ul>
           <h4>Analysis depth by language</h4>
-          <ul className="depth-list" data-testid="analysis-depth">
-            {stats.languages.map((l) => (
-              <li key={l.language}>
-                <span>{languageName(l.language)}</span>
-                <span
-                  className={`badge ${l.analysisDepth === 'full-ast' ? 'badge-depth-full' : 'badge-neutral'}`}
-                >
-                  {l.analysisLabel}
+          <ul className="depth-groups" data-testid="analysis-depth">
+            {depthGroups(stats.languages).map((g) => (
+              <li key={g.label} className={g.full ? 'depth-group depth-group-full' : 'depth-group'}>
+                <span className={`badge ${g.full ? 'badge-depth-full' : 'badge-neutral'}`}>
+                  {g.label}
+                </span>
+                <span className="depth-langs">
+                  {g.languages.map((name) => (
+                    <span key={name} className="lang-chip">
+                      {name}
+                    </span>
+                  ))}
                 </span>
               </li>
             ))}
@@ -425,13 +444,15 @@ function SecurityCard({
     : [];
   const maxSev = sec ? Math.max(1, ...SEVERITIES.map((s) => sec.bySeverity[s])) : 1;
   return (
-    <section className="card" aria-labelledby="security-title" data-testid="security-panel">
-      <h3 id="security-title">Security at a glance</h3>
-      {!sec ? (
-        <p className="muted">Not available: the scan did not finish its analysis.</p>
-      ) : (
-        <>
-          <p className="small">
+    <section
+      className="card security-card"
+      aria-labelledby="security-title"
+      data-testid="security-panel"
+    >
+      <div className="security-card-head">
+        <h3 id="security-title">Security at a glance</h3>
+        {sec && (
+          <p className="small security-summary">
             <GradeBadge grade={sec.grade} /> {sec.total} {sec.total === 1 ? 'finding' : 'findings'}{' '}
             · risk score {sec.riskScore}/100
             {/* The plain reason just restates the score; show it only when it adds something
@@ -440,86 +461,101 @@ function SecurityCard({
               <span className="muted"> ({sec.gradeReason})</span>
             )}
           </p>
-          <h4>By severity</h4>
-          <ul className="share-list" data-testid="severity-breakdown">
-            {SEVERITIES.map((s) => (
-              <li key={s}>
-                <span className="share-label">
-                  <span className={`swatch sev-${s}`} aria-hidden="true" /> {SEVERITY_LABEL[s]}
-                </span>
-                <span className={`share-bar sev-bar-${s}`} aria-hidden="true">
-                  <span style={{ width: `${(sec.bySeverity[s] / maxSev) * 100}%` }} />
-                </span>
-                <span className="share-value">{sec.bySeverity[s]}</span>
-              </li>
-            ))}
-          </ul>
-          {owasp.length > 0 && (
-            <>
-              <h4>By OWASP category</h4>
-              <ul className="plain-list small">
-                {owasp.map(([cat, n]) => {
-                  const { code, name } = splitOwasp(cat);
-                  return (
-                    <li key={cat}>
-                      <strong>{code}</strong> {name} <span className="muted">· {n}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
-          )}
-          {sec.topFiles.length > 0 && (
-            <>
-              <h4>Files with the most findings</h4>
-              <ol className="rank-list" data-testid="top-files">
-                {sec.topFiles.map((f) => (
-                  <li key={f.path}>
-                    <button
-                      type="button"
-                      className="location-link"
-                      onClick={() => onOpenFile(f.path)}
-                      aria-label={`Open ${f.path}`}
-                    >
-                      {f.path}
-                    </button>
-                    <span className="small">
-                      <span className={`swatch sev-${f.worstSeverity}`} aria-hidden="true" />{' '}
-                      {f.findings} · worst {SEVERITY_LABEL[f.worstSeverity].toLowerCase()}
+        )}
+      </div>
+      <div className="security-grid">
+        {!sec ? (
+          <p className="muted">Not available: the scan did not finish its analysis.</p>
+        ) : (
+          <>
+            <div className="security-col">
+              <h4>By severity</h4>
+              <ul className="share-list" data-testid="severity-breakdown">
+                {SEVERITIES.map((s) => (
+                  <li key={s}>
+                    <span className="share-label">
+                      <span className={`swatch sev-${s}`} aria-hidden="true" /> {SEVERITY_LABEL[s]}
                     </span>
+                    <span className={`share-bar sev-bar-${s}`} aria-hidden="true">
+                      <span style={{ width: `${(sec.bySeverity[s] / maxSev) * 100}%` }} />
+                    </span>
+                    <span className="share-value">{sec.bySeverity[s]}</span>
                   </li>
                 ))}
-              </ol>
-            </>
-          )}
-        </>
-      )}
-      <h4>Not analyzed</h4>
-      <dl className="kv kv-numbers" data-testid="skipped-summary">
-        <dt>In ignored folders</dt>
-        <dd>
-          {skipped.ignoredDirFiles.toLocaleString()}
-          {skipped.ignoredDirs.length > 0 && (
-            <span className="muted small">
-              {' '}
-              ({skipped.ignoredDirs.slice(0, 4).join(', ')}
-              {skipped.ignoredDirs.length > 4 ? ` +${skipped.ignoredDirs.length - 4} more` : ''})
-            </span>
-          )}
-        </dd>
-        <dt>Binary files</dt>
-        <dd>{skipped.binary.toLocaleString()}</dd>
-        <dt>Over the size limit</dt>
-        <dd>{skipped.tooLarge.toLocaleString()}</dd>
-        <dt>Unrecognized format</dt>
-        <dd>{skipped.unrecognized.toLocaleString()}</dd>
-        {skipped.unsupportedEntries > 0 && (
-          <>
-            <dt>Symlinks / special entries</dt>
-            <dd>{skipped.unsupportedEntries.toLocaleString()}</dd>
+              </ul>
+              {owasp.length > 0 && (
+                <>
+                  <h4>By OWASP category</h4>
+                  <ul className="plain-list small">
+                    {owasp.map(([cat, n]) => {
+                      const { code, name } = splitOwasp(cat);
+                      return (
+                        <li key={cat}>
+                          <strong>{code}</strong> {name} <span className="muted">· {n}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
+              )}
+            </div>
+            <div className="security-col">
+              <h4>Files with the most findings</h4>
+              {sec.topFiles.length === 0 ? (
+                <p className="muted small">No findings.</p>
+              ) : (
+                <ol className="rank-list" data-testid="top-files">
+                  {sec.topFiles.map((f) => (
+                    <li key={f.path}>
+                      <button
+                        type="button"
+                        className="location-link"
+                        onClick={() => onOpenFile(f.path)}
+                        aria-label={`Open ${f.path}`}
+                      >
+                        {f.path}
+                      </button>
+                      <span className="small">
+                        <span className={`swatch sev-${f.worstSeverity}`} aria-hidden="true" />{' '}
+                        {f.findings} · worst {SEVERITY_LABEL[f.worstSeverity].toLowerCase()}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
           </>
         )}
-      </dl>
+        <div className="security-col">
+          <h4>Not analyzed</h4>
+          <dl className="kv kv-numbers" data-testid="skipped-summary">
+            <dt>In ignored folders</dt>
+            <dd>
+              {skipped.ignoredDirFiles.toLocaleString()}
+              {skipped.ignoredDirs.length > 0 && (
+                <span className="muted small skipped-dirs">
+                  {' '}
+                  ({skipped.ignoredDirs.slice(0, 4).join(', ')}
+                  {skipped.ignoredDirs.length > 4 ? ` +${skipped.ignoredDirs.length - 4} more` : ''}
+                  )
+                </span>
+              )}
+            </dd>
+            <dt>Binary files</dt>
+            <dd>{skipped.binary.toLocaleString()}</dd>
+            <dt>Over the size limit</dt>
+            <dd>{skipped.tooLarge.toLocaleString()}</dd>
+            <dt>Unrecognized format</dt>
+            <dd>{skipped.unrecognized.toLocaleString()}</dd>
+            {skipped.unsupportedEntries > 0 && (
+              <>
+                <dt>Symlinks / special entries</dt>
+                <dd>{skipped.unsupportedEntries.toLocaleString()}</dd>
+              </>
+            )}
+          </dl>
+        </div>
+      </div>
     </section>
   );
 }

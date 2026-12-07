@@ -11,6 +11,7 @@ import type { ScanFile, ScanFileMissingReason, ScanSummary } from '@webguard/cor
 import { config } from '../config.js';
 import { prisma } from '../db.js';
 import { ExtractionError, resolveSafeEntryPath } from '../scans/extractor.js';
+import { currentSourcePrefix } from '../autofix/workspace.js';
 import { getStorage, InvalidStorageKeyError, storageKeys } from '../scans/storage.js';
 
 /**
@@ -123,10 +124,13 @@ export async function readScanFile(scan: Scan, rawPath: unknown): Promise<ScanFi
   const maxBytes = config.maxViewFileBytes;
   const storage = getStorage();
   const extractedKey = storageKeys.extracted(scan.id);
+  // The current state of the project: its fixed-project workspace once a fix was applied (the
+  // finding line numbers follow it), otherwise the original upload.
+  const sourceKey = await currentSourcePrefix(storage, scan.id);
   let head: { size: number; data: Buffer } | null;
   try {
     // One extra byte tells "exactly maxBytes" apart from "larger".
-    head = await storage.readHead(`${extractedKey}/${filePath}`, maxBytes + 1);
+    head = await storage.readHead(`${sourceKey}/${filePath}`, maxBytes + 1);
   } catch (err) {
     if (err instanceof InvalidStorageKeyError) {
       return { ok: false, status: 400, error: 'Path resolves outside the scan' };

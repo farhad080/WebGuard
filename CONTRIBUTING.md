@@ -59,7 +59,7 @@ interface Detector {
 ```
 
 1. **Implement it.** Create `packages/analysis/src/detection/detectors/a13-open-redirect.ts`.
-   Copy `example-todo-comment.ts` as a starting point. Use the context instead of the file
+   Copy a small existing detector (e.g. `a10-missing-csrf.ts`) as a starting point. Use the context instead of the file
    system:
    - `ctx.files` gives parsed files with their ASTs.
    - `findCalls(['res.redirect'])`, `findTagged('source:http-input')` and `traceTaint(...)` are

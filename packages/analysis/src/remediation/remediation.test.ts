@@ -34,7 +34,7 @@ describe('template coverage', () => {
       .list()
       .map((d) => d.id);
     expect(builtins.filter((id) => !TEMPLATE_DETECTOR_IDS.includes(id))).toEqual([]);
-    expect(builtins).toHaveLength(13); // A1-A12 + the example detector
+    expect(builtins).toHaveLength(12); // A1-A12
   });
 
   it('gives every finding from every fixture a complete remediation', async () => {

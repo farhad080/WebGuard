@@ -82,6 +82,7 @@ export function toAutoFixJob(row: AutoFixJobRow, now = new Date()): AutoFixJob {
     id: row.id,
     userId: row.userId,
     projectId: row.projectId,
+    scanId: row.scanId,
     originalFilename: row.originalFilename,
     status: row.status,
     progressFixed: row.progressFixed,

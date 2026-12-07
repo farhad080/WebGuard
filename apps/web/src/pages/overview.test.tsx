@@ -218,8 +218,13 @@ describe('Project Overview tab', () => {
     expect(loc).toHaveTextContent('Comment20 (13.3%)');
     expect(loc).toHaveTextContent('Blank10 (6.7%)');
     const depth = screen.getByTestId('analysis-depth');
-    expect(depth).toHaveTextContent('JavaScriptfull AST analysis');
-    expect(depth).toHaveTextContent('Pythonsecrets/crypto/deps/config only');
+    const groups = within(depth).getAllByRole('listitem');
+    const full = groups.find((g) => g.textContent?.startsWith('full AST analysis'));
+    const shallow = groups.find((g) =>
+      g.textContent?.startsWith('secrets/crypto/deps/config only'),
+    );
+    expect(full).toHaveTextContent('JavaScript');
+    expect(shallow).toHaveTextContent('Python');
 
     // Dependencies and security panels; skipped files are shown, not hidden.
     const deps = screen.getByTestId('deps-panel');

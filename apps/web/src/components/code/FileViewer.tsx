@@ -1,5 +1,6 @@
 import type { Finding } from '@webguard/core';
 import { lazy, Suspense, useEffect, useId, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { findingTitle, formatBytes, formatLocation } from '../../lib/findings';
 import { api } from '../../api/endpoints';
@@ -110,7 +111,8 @@ export function FileViewer({
     }
   };
 
-  return (
+  // Rendered on <body> so no transformed or animated ancestor can offset the fixed overlay.
+  return createPortal(
     <div
       className="viewer-backdrop"
       onMouseDown={(e) => {
@@ -244,6 +246,7 @@ export function FileViewer({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

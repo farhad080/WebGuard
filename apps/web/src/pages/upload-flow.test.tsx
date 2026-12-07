@@ -101,7 +101,7 @@ describe('upload → poll → dashboard', () => {
     const legend = within(dashboard).getByRole('list', { name: 'Findings by severity' });
     expect(within(legend).getByText('Critical').parentElement).toHaveTextContent('Critical125%');
     expect(
-      within(dashboard).getByRole('heading', { name: /OWASP Top 10:2025/ }),
+      within(dashboard).getByRole('heading', { name: /OWASP Top 5:2025/ }),
     ).toBeInTheDocument();
 
     // Findings table and the separate informational section.
@@ -270,7 +270,7 @@ describe('upload → poll → dashboard', () => {
 
       renderApp('/projects/p1');
       expect(await screen.findByRole('button', { name: 'Choose folder' })).toBeInTheDocument();
-      expect(screen.getByText('or upload a project folder')).toBeInTheDocument();
+      expect(screen.getByText('Upload a project folder')).toBeInTheDocument();
 
       const files = [
         // Kept (6 files: .env, manifests/lockfiles, source, non-ASCII source)
@@ -532,6 +532,7 @@ describe('upload → poll → dashboard', () => {
         id: 'af-check',
         userId: user.id,
         projectId: null,
+        scanId: null,
         originalFilename: 'clean.zip',
         status: 'queued',
         progressFixed: 0,

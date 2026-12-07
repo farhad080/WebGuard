@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import { api } from '../api/endpoints';
 import { GradeBadge, SeverityBadge, StatusBadge } from '../components/Badges';
-import { EmptyState, ErrorState, Loading } from '../components/States';
+import { BusyLabel, EmptyState, ErrorState, Loading } from '../components/States';
 import { formatDateTime } from '../lib/findings';
 
 const isActive = (p: ProjectWithLastScan) =>
@@ -113,7 +113,7 @@ function ProjectCard({ project }: { project: ProjectWithLastScan }) {
               disabled={remove.isPending}
               onClick={() => remove.mutate()}
             >
-              {remove.isPending ? 'Deleting…' : 'Delete'}
+              {remove.isPending ? <BusyLabel>Deleting…</BusyLabel> : 'Delete'}
             </button>
             <button
               type="button"
@@ -198,7 +198,7 @@ export function ProjectsPage() {
           className="btn btn-primary"
           disabled={!name.trim() || create.isPending}
         >
-          {create.isPending ? 'Creating…' : 'Create project'}
+          {create.isPending ? <BusyLabel>Creating…</BusyLabel> : 'Create project'}
         </button>
         {create.isError && (
           <p className="field-error" role="alert">

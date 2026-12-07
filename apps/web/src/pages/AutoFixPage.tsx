@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import { api } from '../api/endpoints';
+import { saveBlob } from '../lib/save-blob';
 import { uploadAutoFixZip, type UploadHandle } from '../api/upload';
 import { CweBadge, SeverityBadge } from '../components/Badges';
 import { Dropzone } from '../components/Dropzone';
-import { EmptyState, ErrorState, Loading } from '../components/States';
+import { BusyLabel, ElapsedTimer, EmptyState, ErrorState, Loading } from '../components/States';
 import { formatDateTime, formatDuration } from '../lib/findings';
 
 /** Mutable poll cadence for tests. */
@@ -18,17 +19,6 @@ const isInFlight = (status?: AutoFixStatus) =>
 
 const isFinishedWithOutput = (status?: AutoFixStatus) =>
   status === 'completed' || status === 'llm_unavailable';
-
-function saveBlob(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
 
 function AutoFixStatusBadge({ job }: { job: AutoFixJob }) {
   const map: Record<AutoFixStatus, { label: string; cls: string }> = {
@@ -264,7 +254,7 @@ export function AutoFixUploadPage() {
         <h1>Auto-Fix</h1>
       </div>
       <p className="muted">
-        Upload a project <code>.zip</code> to scan with WebGuard, repair fixable findings with
+        Upload a project <code>.zip</code> to scan with SAFER, repair fixable findings with
         deterministic templates and local <code>Qwen2.5-Coder-7B-Instruct</code>, verify syntax and
         re-scan every patched file, and download the repaired archive with{' '}
         <code>WEBGUARD_FIX_REPORT.md</code>.
@@ -370,10 +360,17 @@ export function AutoFixDetailPage() {
       ? jobQuery.data.status
       : null;
 
+  const jobScanId = jobQuery.data?.scanId ?? null;
   useEffect(() => {
     if (!finished) return;
     void qc.invalidateQueries({ queryKey: ['autofix-jobs'] });
-  }, [finished, qc]);
+    // A run on a scan's fixed project changed that scan's findings and files.
+    if (jobScanId) {
+      for (const key of ['fixed-project', 'findings', 'scan', 'scan-file']) {
+        void qc.invalidateQueries({ queryKey: [key, jobScanId] });
+      }
+    }
+  }, [finished, jobScanId, qc]);
 
   if (jobQuery.isPending) return <Loading label="Loading Auto-Fix job…" />;
   if (jobQuery.isError) {
@@ -441,7 +438,19 @@ export function AutoFixDetailPage() {
         <AutoFixStatusBadge job={job} />
       </div>
       <p className="muted small">
-        Archive <code>{job.originalFilename}</code> · Uploaded {formatDateTime(job.createdAt)}
+        {job.scanId ? (
+          <>
+            Fixed project of{' '}
+            <Link to={`/scans/${job.scanId}`} data-testid="autofix-scan-link">
+              scan {job.scanId.slice(0, 8)}
+            </Link>{' '}
+            (keeps every fix already applied) · Started {formatDateTime(job.createdAt)}
+          </>
+        ) : (
+          <>
+            Archive <code>{job.originalFilename}</code> · Uploaded {formatDateTime(job.createdAt)}
+          </>
+        )}
         {formatDuration(job.startedAt, job.finishedAt) &&
           ` · took ${formatDuration(job.startedAt, job.finishedAt)}`}
       </p>
@@ -452,9 +461,12 @@ export function AutoFixDetailPage() {
         <div className="card live" role="status" aria-live="polite" data-testid="autofix-live">
           <span className="spinner" aria-hidden="true" />
           <div>
-            <strong>{liveLabel}</strong>
+            <strong>
+              {liveLabel}
+              <ElapsedTimer since={job.startedAt ?? job.createdAt} />
+            </strong>
             <p className="muted small">
-              Every patch is syntax-checked and re-scanned with WebGuard before being kept.
+              Every patch is syntax-checked and re-scanned with SAFER before being kept.
             </p>
           </div>
         </div>
@@ -531,11 +543,13 @@ export function AutoFixDetailPage() {
                 disabled={!job.downloadAvailable || downloading}
                 onClick={handleDownloadZip}
               >
-                {downloading
-                  ? 'Downloading…'
-                  : job.downloadAvailable
-                    ? 'Download fixed ZIP'
-                    : 'ZIP download expired'}
+                {downloading ? (
+                  <BusyLabel>Downloading…</BusyLabel>
+                ) : job.downloadAvailable ? (
+                  'Download fixed ZIP'
+                ) : (
+                  'ZIP download expired'
+                )}
               </button>
               {job.reportMarkdown && (
                 <button

@@ -135,26 +135,12 @@ describe('combined AI fix prompts', () => {
     return { api, ue: userEvent.setup() };
   }
 
-  it('"Fix all Critical & High" copies the scan-wide prompt for those severities', async () => {
-    const { api, ue } = setup((req) =>
-      prompt({
-        scope: 'severity',
-        prompt: `ALL ${req.query.get('severity')}`,
-        totalFindings: 30,
-        includedFindings: 25,
-        truncated: true,
-      }),
-    );
-    const box = screen.getByTestId('fix-all-severe');
-    await ue.click(within(box).getByRole('button', { name: 'Fix all Critical & High (2)' }));
-    expect(await navigator.clipboard.readText()).toBe('ALL critical,high');
-    const call = api.calls.find((c) => c.path === '/api/scans/s1/ai-prompt')!;
-    expect(call.query.get('severity')).toBe('critical,high');
-    expect(call.query.get('file')).toBeNull();
-    expect(within(box).getByTestId('prompt-truncated')).toHaveTextContent(
-      'Includes 25 of 30 findings',
-    );
-    expect(box).toHaveTextContent('external AI coding agent');
+  it('shows no scan-wide AI prompt controls above the findings table', () => {
+    setup();
+    expect(screen.queryByTestId('fix-all-severe')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Fix all Critical & High/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('"Fix all in this file" in the file viewer copies the per-file prompt', async () => {
@@ -168,15 +154,5 @@ describe('combined AI fix prompts', () => {
     expect(api.calls.find((c) => c.path === '/api/scans/s1/ai-prompt')!.query.get('file')).toBe(
       'src/db.js',
     );
-  });
-
-  it('offers no severe-findings prompt when there are none', () => {
-    mockApi({});
-    render(
-      <MemoryRouter>
-        <FindingsTable findings={[finding({ severity: 'low' })]} />
-      </MemoryRouter>,
-    );
-    expect(screen.queryByTestId('fix-all-severe')).not.toBeInTheDocument();
   });
 });

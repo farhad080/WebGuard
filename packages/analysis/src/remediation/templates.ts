@@ -555,25 +555,7 @@ const misconfigSecurityTxt: FixTemplate = {
   references: [REFS.securityTxt],
 };
 
-const todo: FixTemplate = {
-  id: 'example-todo-comment',
-  title: 'Resolve the security TODO',
-  why: 'A "TODO SECURITY" comment marks known, unfinished security work.',
-  impact: 'Depends on the missing control described in the comment.',
-  steps: [
-    'Read the comment and implement the missing control (or open a tracked issue).',
-    'Remove the TODO once the work is done and tested.',
-  ],
-  example: {
-    language: 'typescript',
-    before: '// TODO SECURITY: add rate limiting',
-    after: "app.use('/users', rateLimit({ windowMs: 60_000, max: 100 }))",
-  },
-  references: [REFS.nodejs],
-};
-
 export const TEMPLATE_SETS: readonly TemplateSet[] = [
-  { detectorId: 'example-todo-comment', default: todo },
   { detectorId: 'A1-sql-injection', default: sql, contextualize: contextualizeSql },
   { detectorId: 'A2-nosql-injection', default: nosql, contextualize: contextualizeNoSql },
   { detectorId: 'A3-ssti', default: ssti },

@@ -10,6 +10,7 @@ function makeAutoFixJob(overrides: Partial<AutoFixJob> = {}): AutoFixJob {
     id: 'af-11111111',
     userId: user.id,
     projectId: null,
+    scanId: null,
     originalFilename: 'shop.zip',
     status: 'queued',
     progressFixed: 0,

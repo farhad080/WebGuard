@@ -1,6 +1,12 @@
+import { createReadStream } from 'node:fs';
+import { mkdtemp, rm, stat } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import type { Prisma, Scan } from '@prisma/client';
 import type {
   Finding,
+  FixedProjectStatus,
   ProjectStats,
   ScanComparison,
   ScanRef,
@@ -10,15 +16,28 @@ import type {
 } from '@webguard/core';
 import { Router } from 'express';
 import { authMiddleware } from '../auth/middleware.js';
+import {
+  findActiveScanAutoFix,
+  isProjectFixLocked,
+  ProjectFixLockError,
+  withProjectFixLock,
+} from '../autofix/finding-fix.js';
+import { createScanAutoFixJob } from '../autofix/scan-autofix.js';
+import {
+  buildFixedProjectZip,
+  readWorkspaceManifest,
+  WorkspaceArchiveError,
+} from '../autofix/workspace.js';
 import { config } from '../config.js';
 import { prisma } from '../db.js';
 import { asyncHandler } from '../middleware/async-handler.js';
+import { getStorage, RM_RETRY, storageKeys } from '../scans/storage.js';
 import { AiFixPromptService, parsePromptTool, PROMPT_TOOLS } from '../prompts/ai-fix-prompt.js';
 import { diffFindings } from './compare.js';
 import { findOwnedScan, parseId } from './ownership.js';
 import { readScanFile } from './scan-file.js';
 import { findingsQuerySchema } from './schemas.js';
-import { toFinding, toScan } from './serializers.js';
+import { toAutoFixJob, toFinding, toScan } from './serializers.js';
 
 export const scansRouter = Router();
 scansRouter.use(authMiddleware);
@@ -276,5 +295,149 @@ scansRouter.get(
       return;
     }
     res.json(result.file);
+  }),
+);
+
+/**
+ * Fixed-project status: whether the cumulative fixed project (original upload + every applied
+ * fix) can be downloaded, how many findings are fixed and which files differ from the upload.
+ */
+scansRouter.get(
+  '/:id/fixed-project/status',
+  asyncHandler(async (req, res) => {
+    const id = parseId(req.params.id);
+    const scan = id && (await findOwnedScan(req.user!.id, id));
+    if (!scan) {
+      res.status(404).json(notFound);
+      return;
+    }
+    const [manifest, fixedFindings, active] = await Promise.all([
+      readWorkspaceManifest(getStorage(), scan.id),
+      prisma.finding.count({ where: { scanId: scan.id, status: 'fixed' } }),
+      findActiveScanAutoFix(scan.id),
+    ]);
+    const status: FixedProjectStatus = {
+      available: manifest !== null,
+      fixedFindings,
+      appliedFixes: manifest?.fixes.length ?? 0,
+      modifiedFiles: manifest?.modifiedFiles ?? [],
+      updatedAt: manifest?.updatedAt ?? null,
+      activeAutoFixJobId: active?.id ?? null,
+    };
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json(status);
+  }),
+);
+
+/**
+ * Downloads the current fixed project as a ZIP: every original file plus all applied fixes,
+ * exactly as the workspace holds them now. The archive is built under the project's fix lock
+ * and re-read (CRC-checked) before a single byte is sent, so it is never partial or corrupt.
+ */
+scansRouter.get(
+  '/:id/fixed-project',
+  asyncHandler(async (req, res) => {
+    const id = parseId(req.params.id);
+    const scan = id && (await findOwnedScan(req.user!.id, id));
+    if (!scan) {
+      res.status(404).json(notFound);
+      return;
+    }
+    const storage = getStorage();
+    if (!(await readWorkspaceManifest(storage, scan.id))) {
+      res.status(409).json({ error: 'No fixes have been applied to this scan yet.' });
+      return;
+    }
+    if (await findActiveScanAutoFix(scan.id)) {
+      res.status(409).json({
+        error: 'Auto-Fix is still running on this project. Download it once Auto-Fix finishes.',
+      });
+      return;
+    }
+
+    const workDir = await mkdtemp(path.join(os.tmpdir(), `webguard-fixedzip-${scan.id}-`));
+    try {
+      let built: { zipPath: string; fileCount: number };
+      try {
+        built = await withProjectFixLock(scan.projectId, () =>
+          buildFixedProjectZip(storage, scan.id, workDir),
+        );
+      } catch (err) {
+        if (err instanceof ProjectFixLockError) {
+          res.status(409).json({
+            error: 'A fix is being applied to this project right now. Try again in a moment.',
+          });
+          return;
+        }
+        if (err instanceof WorkspaceArchiveError) {
+          console.error(`[scans] fixed-project archive of ${scan.id} failed verification`, err);
+          res.status(500).json({ error: 'Could not build a valid fixed-project archive.' });
+          return;
+        }
+        throw err;
+      }
+
+      const project = await prisma.project.findUnique({
+        where: { id: scan.projectId },
+        select: { name: true },
+      });
+      const base = (project?.name ?? 'project').replace(/[^\w.-]+/g, '_').slice(0, 80) || 'project';
+      const { size } = await stat(built.zipPath);
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Length', String(size));
+      res.setHeader('Content-Disposition', `attachment; filename="${base}-fixed-project.zip"`);
+      res.setHeader('X-WebGuard-Files', String(built.fileCount));
+      await pipeline(createReadStream(built.zipPath), res);
+    } finally {
+      await rm(workDir, { recursive: true, force: true, ...RM_RETRY }).catch(() => undefined);
+    }
+  }),
+);
+
+/**
+ * Runs Auto-Fix on this scan's fixed project: it starts from the current workspace (every fix
+ * applied so far is kept), and merges what it fixes back into the same workspace.
+ */
+scansRouter.post(
+  '/:id/autofix',
+  asyncHandler(async (req, res) => {
+    const id = parseId(req.params.id);
+    const scan = id && (await findOwnedScan(req.user!.id, id));
+    if (!scan) {
+      res.status(404).json(notFound);
+      return;
+    }
+    if (scan.status !== 'completed') {
+      res.status(409).json({ error: 'Auto-Fix can run once the scan has completed.' });
+      return;
+    }
+    if (!(await getStorage().exists(storageKeys.extracted(scan.id)))) {
+      res.status(409).json({ error: 'The source files of this scan are no longer stored.' });
+      return;
+    }
+    if (isProjectFixLocked(scan.projectId)) {
+      res.status(409).json({ error: new ProjectFixLockError().message });
+      return;
+    }
+    const project = await prisma.project.findUnique({
+      where: { id: scan.projectId },
+      select: { name: true },
+    });
+    try {
+      const job = await createScanAutoFixJob({
+        userId: req.user!.id,
+        scanId: scan.id,
+        projectId: scan.projectId,
+        projectName: project?.name ?? 'project',
+      });
+      res.status(201).json(toAutoFixJob(job));
+    } catch (err) {
+      if (err instanceof ProjectFixLockError) {
+        res.status(409).json({ error: err.message });
+        return;
+      }
+      throw err;
+    }
   }),
 );

@@ -71,6 +71,7 @@ model Scan {
   findings    Finding[]
   artifacts   Artifact[]
   fixSessions FindingFixSession[]
+  autoFixJobs AutoFixJob[]
 
   @@index([projectId])
   @@map("scans")
@@ -162,6 +163,8 @@ model AutoFixJob {
   id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId           String        @map("user_id") @db.Uuid
   projectId        String?       @map("project_id") @db.Uuid
+  /// Set for an Auto-Fix run on a scan's fixed-project workspace (not on an uploaded archive).
+  scanId           String?       @map("scan_id") @db.Uuid
   originalFilename String        @map("original_filename")
   status           AutoFixStatus @default(queued)
   progressFixed    Int           @default(0) @map("progress_fixed")
@@ -177,9 +180,11 @@ model AutoFixJob {
   createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   project          Project?      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  scan             Scan?         @relation(fields: [scanId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
   @@index([projectId])
+  @@index([scanId])
   @@index([expiresAt])
   @@map("auto_fix_jobs")
 }

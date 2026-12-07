@@ -1,18 +1,9 @@
 import { useState } from 'react';
+import { BusyLabel } from './States';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import { api } from '../api/endpoints';
-
-function saveBlob(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
+import { saveBlob } from '../lib/save-blob';
 
 /**
  * Report exports: HTML and PDF. The PDF download goes through fetch (so the Bearer token is
@@ -48,7 +39,7 @@ export function ReportButtons({ scanId }: { scanId: string }) {
         disabled={busy}
         onClick={() => void downloadPdf()}
       >
-        {busy ? 'Generating PDF…' : 'Download PDF'}
+        {busy ? <BusyLabel>Generating PDF…</BusyLabel> : 'Download PDF'}
       </button>
       {message && (
         <span className="muted small" role="status">

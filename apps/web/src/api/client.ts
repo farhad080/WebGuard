@@ -73,7 +73,7 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<Re
       headers: { ...authHeaders(), ...(init.headers as Record<string, string> | undefined) },
     });
   } catch {
-    throw new ApiError(0, 'Cannot reach the WebGuard API. Check that it is running.');
+    throw new ApiError(0, 'Cannot reach the SAFER API. Check that it is running.');
   }
   if (!res.ok) {
     handleUnauthorized(res.status);

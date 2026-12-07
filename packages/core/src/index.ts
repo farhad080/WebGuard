@@ -9,12 +9,7 @@ export type OwaspCategory =
   | 'A02:2025-Security Misconfiguration'
   | 'A03:2025-Software Supply Chain Failures'
   | 'A04:2025-Cryptographic Failures'
-  | 'A05:2025-Injection'
-  | 'A06:2025-Insecure Design'
-  | 'A07:2025-Authentication Failures'
-  | 'A08:2025-Software or Data Integrity Failures'
-  | 'A09:2025-Logging and Alerting Failures'
-  | 'A10:2025-Mishandling of Exceptional Conditions';
+  | 'A05:2025-Injection';
 
 export type ScanStatus = 'queued' | 'running' | 'completed' | 'failed';
 
@@ -620,6 +615,8 @@ export interface AutoFixJob {
   id: string;
   userId: string;
   projectId: string | null;
+  /** Set when the job ran on a scan's fixed-project workspace instead of an uploaded archive. */
+  scanId: string | null;
   originalFilename: string;
   status: AutoFixStatus;
   progressFixed: number;
@@ -722,6 +719,28 @@ export interface FindingFixStatusResponse {
   /** Alias of `reason` for status displays. */
   message?: string;
   canUndo: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Fixed project (GET /api/scans/:id/fixed-project[/status], POST /api/scans/:id/autofix)
+// ---------------------------------------------------------------------------
+
+/**
+ * The scan's cumulative fixed project: the original upload plus every applied per-finding fix
+ * and scan Auto-Fix, downloadable as one ZIP.
+ */
+export interface FixedProjectStatus {
+  /** True once at least one fix was applied (the ZIP can be downloaded). */
+  available: boolean;
+  /** Findings of the scan currently marked fixed. */
+  fixedFindings: number;
+  /** Fixes merged into the project so far (per-finding fixes and Auto-Fix runs). */
+  appliedFixes: number;
+  /** Files that differ from the original upload. */
+  modifiedFiles: string[];
+  updatedAt: IsoDateString | null;
+  /** A scan Auto-Fix job still running on this project, if any. */
+  activeAutoFixJobId: string | null;
 }
 
 // ---------------------------------------------------------------------------

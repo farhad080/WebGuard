@@ -1,4 +1,5 @@
 import { useRef, useState, type DragEvent } from 'react';
+import { ElapsedTimer } from './States';
 import {
   collectFilesFromDirectoryInput,
   FolderValidationError,
@@ -166,7 +167,19 @@ export function Dropzone({
             }}
           />
           <span className="dropzone-icon" aria-hidden="true">
-            ⇪
+            <svg
+              viewBox="0 0 24 24"
+              width="24"
+              height="24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M12 16V4M7 9l5-5 5 5" />
+              <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+            </svg>
           </span>
           <span className="dropzone-title">
             {uploading
@@ -175,11 +188,18 @@ export function Dropzone({
                 ? 'Reading folder…'
                 : 'Drop a project ZIP here, or click to choose'}
           </span>
+          {(uploading || readingFolder) && <ElapsedTimer key={uploading ? 'upload' : 'read'} />}
           <span id="dropzone-help" className="muted">
-            Source only — WebGuard never runs your code.
+            Source only — SAFER never runs your code.
             {maxUploadMb !== undefined && ` Max ${maxUploadMb} MB.`}
           </span>
         </label>
+
+        {allowFolder && (
+          <div className="upload-or" aria-hidden="true">
+            <span>or</span>
+          </div>
+        )}
 
         {allowFolder && (
           <div className="folder-picker-aside">
@@ -200,6 +220,25 @@ export function Dropzone({
                     handlePreparedFolder(selection);
                   }}
                 />
+                <span className="dropzone-icon folder-icon" aria-hidden="true">
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="24"
+                    height="24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                  </svg>
+                </span>
+                <span className="dropzone-title">Upload a project folder</span>
+                <span className="muted small">
+                  Zipped in your browser; <span className="mono">node_modules</span> and{' '}
+                  <span className="mono">.git</span> are skipped.
+                </span>
                 <button
                   type="button"
                   className="btn btn-secondary"
@@ -211,7 +250,6 @@ export function Dropzone({
                 >
                   Choose folder
                 </button>
-                <span className="muted small">or upload a project folder</span>
               </>
             ) : (
               <p className="muted small" data-testid="folder-unsupported-note">
@@ -226,6 +264,7 @@ export function Dropzone({
         <div className="progress-row">
           <progress max={1} value={progress} aria-label="Upload progress" />
           <span>{Math.round(progress * 100)}%</span>
+          <ElapsedTimer />
         </div>
       )}
       {shownError && (

@@ -6,10 +6,11 @@ import { api } from '../api/endpoints';
 import { StatusBadge } from '../components/Badges';
 import { Dashboard } from '../components/Dashboard';
 import { FindingsTable } from '../components/FindingsTable';
+import { FixedProjectPanel } from '../components/FixedProjectPanel';
 import { InformationalNotes } from '../components/InformationalNotes';
 import { ReportButtons } from '../components/ReportButtons';
 import { ProjectOverview } from '../components/overview/ProjectOverview';
-import { ErrorState, Loading } from '../components/States';
+import { ElapsedTimer, ErrorState, Loading } from '../components/States';
 import { Tabs } from '../components/Tabs';
 import { formatDateTime, formatDuration } from '../lib/findings';
 
@@ -151,6 +152,9 @@ export function ScanPage() {
           <div>
             <strong>
               {s.status === 'queued' ? 'Waiting for a worker…' : 'Analyzing your code…'}
+              <ElapsedTimer
+                since={s.status === 'queued' ? s.createdAt : (s.startedAt ?? s.createdAt)}
+              />
             </strong>
             <p className="muted small">
               This page updates automatically. You can leave it and come back — the scan keeps
@@ -196,6 +200,8 @@ export function ScanPage() {
                     <h2 id="reports-title">Reports</h2>
                     <ReportButtons scanId={s.id} />
                   </section>
+
+                  <FixedProjectPanel scanId={s.id} />
 
                   {profile && (
                     <details className="card scan-meta">

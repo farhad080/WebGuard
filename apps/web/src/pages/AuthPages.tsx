@@ -4,6 +4,7 @@ import { ApiError } from '../api/client';
 import { api } from '../api/endpoints';
 import { useAuth } from '../auth/AuthContext';
 import { AuthLayout } from '../components/Layout';
+import { BusyLabel } from '../components/States';
 
 function errorText(err: unknown): string {
   if (err instanceof ApiError) {
@@ -75,7 +76,7 @@ export function LoginPage() {
         </label>
         <FormError message={error} />
         <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy ? 'Signing in…' : 'Sign in'}
+          {busy ? <BusyLabel>Signing in…</BusyLabel> : 'Sign in'}
         </button>
       </form>
       <p className="auth-links">
@@ -156,7 +157,7 @@ export function RegisterPage() {
         </label>
         <FormError message={error} />
         <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy ? 'Creating account…' : 'Create account'}
+          {busy ? <BusyLabel>Creating account…</BusyLabel> : 'Create account'}
         </button>
       </form>
       <p className="auth-links">
@@ -209,7 +210,7 @@ export function ForgotPasswordPage() {
           </label>
           <FormError message={error} />
           <button type="submit" className="btn btn-primary" disabled={busy}>
-            {busy ? 'Sending…' : 'Send reset link'}
+            {busy ? <BusyLabel>Sending…</BusyLabel> : 'Send reset link'}
           </button>
         </form>
       )}
@@ -297,7 +298,7 @@ export function ResetPasswordPage() {
           </label>
           <FormError message={error} />
           <button type="submit" className="btn btn-primary" disabled={busy}>
-            {busy ? 'Saving…' : 'Set new password'}
+            {busy ? <BusyLabel>Saving…</BusyLabel> : 'Set new password'}
           </button>
           {error && (
             <Link to="/forgot-password" className="small">

@@ -1,5 +1,6 @@
 import type { AiFixPrompt, AiPromptTool } from '@webguard/core';
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { BusyLabel } from '../States';
 import { createPortal } from 'react-dom';
 import { ApiError } from '../../api/client';
 
@@ -44,7 +45,7 @@ export function useAiTool(): [AiPromptTool, (t: AiPromptTool) => void] {
 }
 
 export const AI_PROMPT_NOTE =
-  'For pasting into an external AI coding agent. WebGuard builds it from the scan results; it doesn’t run any AI itself, and secret values are redacted.';
+  'For pasting into an external AI coding agent. SAFER builds it from the scan results; it doesn’t run any AI itself, and secret values are redacted.';
 
 type State =
   | { kind: 'idle' }
@@ -154,11 +155,13 @@ export function AiPromptButton({
           disabled={state.kind === 'loading'}
           aria-describedby={showNote ? noteId : undefined}
         >
-          {state.kind === 'loading'
-            ? 'Building prompt…'
-            : state.kind === 'copied'
-              ? 'Copied ✓'
-              : label}
+          {state.kind === 'loading' ? (
+            <BusyLabel>Building prompt…</BusyLabel>
+          ) : state.kind === 'copied' ? (
+            'Copied ✓'
+          ) : (
+            label
+          )}
         </button>
         <button
           type="button"
